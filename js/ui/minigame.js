@@ -2,7 +2,7 @@
 // いまは「さかな あて クイズ」1つ。GAMES に 足せば ふやせる（start(G) で はじめて、画面は #mg-body に かく）。
 // - ハートは state.hearts だけ へる（これまでに あつめた heartsTotal は へらない）。
 // - とちゅうの 問題は state.quiz に のこる。へやに もどっても・とじても つづきから。
-import { $, el, toast, bumpCoins } from './common.js';
+import { $, el, toast } from './common.js';
 
 let G = null;
 let lock = false;            // こたえた あとの えんしゅつ中
@@ -146,7 +146,6 @@ function sparkle(box) {
 function finish() {
   const r = G.sim.finishQuiz(G.state);
   if (!r.ok) { renderMenu(); return; }
-  if (r.coin) bumpCoins();
   G.refreshHud();
   G.markDirty(); G.saveNow();
   G.emit('changed');
@@ -168,4 +167,6 @@ function finish() {
       el('button', { class: 'btn primary' + (can.ok ? '' : ' cant'), onclick: () => onPlay(GAMES[0]) }, 'もういちど ', el('span', { class: 'mg-cost' }, heartIc(), `${R.cost ?? 10}`, el('small', { text: 'つかう' })))),
     can.ok ? null : el('div', { class: 'mg-short', text: `ハートが あと ${can.need}こ で また あそべるよ` })));
   if (perfect) sparkle(body.querySelector('.qz-res'));
+  // v0.10.2：「＋N コイン」の 字から コインが 上の 集計へ とぶ（とどく たびに ふえる）
+  if (r.coin) G.fly?.('coin', r.coin, body.querySelector('.qr-coin'));
 }

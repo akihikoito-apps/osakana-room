@@ -1,0 +1,20 @@
+/* v0.10.2 とぶコイン係：もらった コイン・ハートが 上の 集計へ とぶ（js/ui/flyfx.js）。
+   z-index は #hud（30）より 上、おいわい（#celebrate 90）・たてむき（#rotate 100）より 下 */
+.fly-mark { position: fixed; left: 0; top: 0; z-index: 85; pointer-events: none; will-change: transform, opacity; contain: layout style; }
+.fly-mark .coin-ic { display: block; width: 26px; height: 26px; }
+.fly-mark .heart-ic { display: block; width: 26px; height: 24px; }
+/* 1こ目：「＋10」の 数つき（あとから 出る 小さな マークより 上。数が かくれない） */
+.fly-pill { z-index: 86; display: flex; align-items: center; gap: 4px; padding: 3px 10px 3px 12px; border-radius: 999px; background: var(--coin, #ffe08a); color: #5a3d00; border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); white-space: nowrap; }
+.fly-pill b { font-size: 20px; font-weight: 900; line-height: 1; letter-spacing: 0.01em; }
+.fly-pill.heart { background: #ffe3e7; color: #8a2f3c; }
+.fly-pill .coin-ic, .fly-pill .heart-ic { width: 24px; height: 24px; }
+/* とばさない とき（うごきを へらす せってい など）：集計の 下に「＋N」が うすく 出て きえる */
+.fly-note { position: fixed; z-index: 85; pointer-events: none; transform: translateX(-50%); white-space: nowrap; padding: 1px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.92); font-weight: 900; font-size: 15px; color: #6b4a00; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2); animation: flyNote 1.3s ease forwards; }
+.fly-note.heart { color: #8a2f3c; }
+@keyframes flyNote { 0% { opacity: 0; } 15% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+/* 数が かわっても はばが ゆれない */
+#hud-coin-n, #hud-heart-n { font-variant-numeric: tabular-nums; }
+@media (max-height: 500px) {
+  .fly-pill b { font-size: 17px; }
+  .fly-pill .coin-ic, .fly-pill .heart-ic { width: 20px; height: 20px; }
+}

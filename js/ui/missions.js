@@ -1,5 +1,5 @@
 // ミッション一覧：いま出ている 5つ（v0.6。lane ごとに アイコンの いろを かえる）。おわったら「もらう」でごほうび。
-import { $, el, toast, coinIcon, bumpCoins } from './common.js';
+import { $, el, toast, coinIcon } from './common.js';
 
 let G = null;
 // あそびの しゅるい（lane）ごとの アイコン
@@ -48,10 +48,13 @@ function render() {
 }
 
 function claim(m) {
+  // v0.10.2：おした「もらう」の いちから ＋の 数と コインが 上の 集計へ とぶ（かきなおす まえに いちを とる）
+  const btn = document.querySelector(`#mission-list .mission[data-id="${CSS.escape(m.id)}"] .btn`);
+  const r0 = btn?.getBoundingClientRect();
+  const from = r0 && r0.width ? { x: r0.left + r0.width / 2, y: r0.top + r0.height / 2 } : null;
   const r = G.sim.claimMission(G.state, m.id);
   if (!r.ok) return;
-  toast(`+${r.coin} コイン ゲット！`, 'gold');
-  bumpCoins();
+  G.fly('coin', r.coin, from);
   G.markDirty(); G.saveNow();
   G.refreshHud();
   G.handleEvents(r.events);

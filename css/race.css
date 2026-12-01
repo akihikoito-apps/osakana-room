@@ -89,28 +89,45 @@ body.race-play #hud, body.race-play #btn-bgm, body.race-play #toasts { visibilit
 #race-body.rc-play { background: #2f8bb3; touch-action: none; user-select: none; -webkit-user-select: none; }
 #race-cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .rc-hud { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
-.rc-hud > * { pointer-events: auto; }
-.rc-lap { position: absolute; left: calc(var(--safe-l) + 12px); top: calc(var(--safe-t) + 10px); padding: 4px 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); font-weight: 800; font-size: 18px; box-shadow: var(--shadow); }
-.rc-lap b { font-size: 26px; }
-.rc-rank { position: absolute; left: 50%; top: calc(var(--safe-t) + 6px); transform: translateX(-50%); padding: 0 16px; border-radius: 18px; background: rgba(255, 255, 255, 0.92); font-weight: 900; font-size: 22px; box-shadow: var(--shadow); color: #4d6a74; }
-.rc-rank b { font-size: 40px; line-height: 1.1; color: #2f7fb0; }
-.rc-rank[data-rank="1"] b { color: #e0a000; }
-.rc-prog { position: absolute; left: 50%; top: calc(var(--safe-t) + 66px); transform: translateX(-50%); width: min(300px, 40vw); height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.55); }
-.rc-prog i { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #8ab4c6; border: 2px solid #fff; transition: left 0.1s linear; }
-.rc-prog i.me { width: 16px; height: 16px; margin: -8px 0 0 -8px; background: #ffd23f; z-index: 1; }
-.rc-quit { position: absolute; right: calc(var(--safe-r) + 12px); top: calc(var(--safe-t) + 10px); display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px 0 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.88); font-weight: 700; font-size: 15px; box-shadow: var(--shadow); }
-.rc-count { position: absolute; left: 50%; top: 36%; transform: translate(-50%, -50%); font-size: 96px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #2f7fb0, 0 8px 18px rgba(0, 0, 0, 0.25); pointer-events: none; white-space: nowrap; }
+/* v0.10.2 レース文字係：上の まわりの 文字を ゲームらしく 大きく（Codex・agy と 相談）。
+   ふちどりは iOS Safari でも あんぜんな text-shadow の わ（--ol の いろ）。まんなかは セーフエリアの まんなか。 */
+.rc-hud { --cx: calc(50% + (var(--safe-l) - var(--safe-r)) / 2); --ol: #143347;
+  --ring: 3px 0 0 var(--ol), -3px 0 0 var(--ol), 0 3px 0 var(--ol), 0 -3px 0 var(--ol), 2px 2px 0 var(--ol), -2px 2px 0 var(--ol), 2px -2px 0 var(--ol), -2px -2px 0 var(--ol),
+    3px 1px 0 var(--ol), -3px 1px 0 var(--ol), 3px -1px 0 var(--ol), -3px -1px 0 var(--ol), 1px 3px 0 var(--ol), -1px 3px 0 var(--ol), 1px -3px 0 var(--ol), -1px -3px 0 var(--ol); }
+.rc-hud > .rc-quit { pointer-events: auto; }   /* じゅんい・しゅう・バーは ゆびを とおす */
+.rc-lap { position: absolute; left: calc(var(--safe-l) + 12px); top: calc(var(--safe-t) + 8px); padding: 2px 16px 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); font-weight: 900; font-size: 22px; line-height: 1.25; box-shadow: var(--shadow); color: #3d5560; white-space: nowrap; border: 3px solid transparent; }
+.rc-lap b { font-size: 36px; color: #2f7fb0; font-variant-numeric: tabular-nums; }
+.rc-lap.last { background: #fff2cc; border-color: #f2b93b; color: #c4572e; }
+.rc-lap.last b { color: #d9603a; }
+.rc-rank { position: absolute; left: var(--cx); top: calc(var(--safe-t) + 8px); transform: translateX(-50%); font-weight: 900; font-size: 28px; line-height: 1; color: #fff; white-space: nowrap; text-shadow: var(--ring), 0 5px 0 var(--ol), 0 7px 10px rgba(10, 35, 55, 0.45); }
+.rc-rank b { display: inline-block; font-size: 58px; line-height: 1.25; margin: -0.125em 2px -0.125em 0; color: #9ad4f5; font-variant-numeric: tabular-nums; }   /* 字の 上下が はこに おさまる 高さ（ならびは line-height 1 と おなじ） */
+.rc-rank[data-rank="1"] b { color: #ffd83d; }
+.rc-rank[data-rank="2"] b { color: #eef6fb; }
+.rc-rank[data-rank="3"] b { color: #ff9f5a; }
+.rc-rank b.bump { animation: rcBump 0.24s ease-out; }
+@keyframes rcBump { 50% { transform: scale(1.12); } }
+.rc-prog { position: absolute; left: var(--cx); top: calc(var(--safe-t) + 76px); transform: translateX(-50%); width: min(360px, 44vw); height: 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.6); box-shadow: 0 0 0 2px rgba(20, 51, 71, 0.35); }
+.rc-prog i { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; background: #4f7f99; border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(20, 51, 71, 0.5); box-sizing: border-box; transition: left 0.1s linear; }
+.rc-prog i.me { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: #ffd23f; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ol); z-index: 1; }
+.rc-quit { position: absolute; right: calc(var(--safe-r) + 12px); top: calc(var(--safe-t) + 8px); display: flex; align-items: center; gap: 4px; min-height: 52px; padding: 0 16px 0 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); font-weight: 800; font-size: 18px; box-shadow: var(--shadow); }
+.rc-quit span:first-child { font-size: 20px; }
+.rc-count { position: absolute; left: var(--cx); top: 36%; transform: translate(-50%, -50%); font-size: 96px; font-weight: 900; color: #fff; text-shadow: 0 4px 0 #2f7fb0, 0 8px 18px rgba(0, 0, 0, 0.25); pointer-events: none; white-space: nowrap; }
 .rc-count.pulse { animation: rcPulse 0.9s ease-out; }
 .rc-count.go { font-size: 64px; color: #ffe066; animation: rcPulse 0.9s ease-out; }
 @keyframes rcPulse { 0% { transform: translate(-50%, -50%) scale(1.6); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); } }
-.rc-pop { position: absolute; left: 50%; top: calc(var(--safe-t) + 86px); transform: translateX(-50%); padding: 4px 18px; border-radius: 999px; background: rgba(255, 255, 255, 0.78); font-weight: 900; font-size: 22px; pointer-events: none; white-space: nowrap; animation: rcPop 0.3s ease-out; box-shadow: var(--shadow); }
+/* まんなかの こえ：セーフエリアの なかで まんなか、ながい ときは おりかえす */
+.rc-pop { position: absolute; left: calc(var(--safe-l) + 12px); right: calc(var(--safe-r) + 12px); top: calc(var(--safe-t) + 100px); width: fit-content; margin: 0 auto; padding: 4px 22px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.9); font-weight: 900; font-size: 28px; line-height: 1.2; text-align: center; pointer-events: none; animation: rcPop 0.3s ease-out; box-shadow: var(--shadow-strong, var(--shadow)); border: 3px solid rgba(255, 255, 255, 0.95); }
 .rc-pop.pk-good { color: #1f8f6a; }
 .rc-pop.pk-bad { color: #c45a3c; }
 .rc-pop.pk-me { color: #b07800; background: #fff8d8; }
-.rc-pop.pk-hint { color: #d9603a; background: #fff4d6; }
-.rc-pop.pk-lap { color: #2f7fb0; font-size: 28px; }
-.rc-pop.pk-goal { color: #e0a000; font-size: 40px; }
-@keyframes rcPop { from { transform: translateX(-50%) scale(0.6); } to { transform: translateX(-50%) scale(1); } }
+.rc-pop.pk-hint { color: #d9603a; background: #fff4d6; border-color: #f2b93b; }
+/* しゅうの こえ・ゴールは はこなしの ふちどり 大文字 */
+.rc-pop.pk-lap, .rc-pop.pk-last, .rc-pop.pk-goal { background: none; border: 0; box-shadow: none; padding: 0 4px; color: #fff; text-shadow: var(--ring), 0 5px 0 var(--ol), 0 7px 10px rgba(10, 35, 55, 0.45); }
+.rc-pop.pk-lap { font-size: 46px; color: #bfe9ff; }
+.rc-pop.pk-last { font-size: 46px; color: #ffd83d; }
+.rc-pop.pk-goal { top: 30%; font-size: 64px; color: #ffd83d; }
+@keyframes rcPop { from { transform: scale(0.6); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rc-pop, .rc-rank b.bump, .rc-count.pulse, .rc-count.go { animation: none; } }
 
 /* そうさ */
 .rc-ctrl { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
@@ -129,7 +146,7 @@ body.race-play #hud, body.race-play #btn-bgm, body.race-play #toasts { visibilit
 .rc-jump { width: 96px; height: 96px; margin-bottom: 56px; background: rgba(255, 255, 255, 0.35); box-shadow: 0 6px 0 rgba(20, 60, 90, 0.3); }
 .rc-jump .rc-btn-in { background: radial-gradient(circle at 40% 30%, #9ff0c6, #3fb37a 70%, #2a8a5c); }
 .rc-jump.on { transform: translateY(4px); box-shadow: 0 2px 0 rgba(20, 60, 90, 0.3); }
-.rc-jump.hint { animation: rcHint 0.5s ease-in-out infinite alternate; }
+.rc-jump.rc-jhint { animation: rcHint 0.5s ease-in-out infinite alternate; }
 @keyframes rcHint { to { box-shadow: 0 0 0 8px rgba(255, 230, 102, 0.85), 0 6px 0 rgba(20, 60, 90, 0.3); } }
 .rc-dash { --g: 360deg; width: 100px; height: 100px; background: conic-gradient(#ffe066 var(--g), rgba(255, 255, 255, 0.3) var(--g)); box-shadow: 0 6px 0 rgba(20, 60, 90, 0.3); }
 .rc-dash .rc-btn-in { background: radial-gradient(circle at 40% 30%, #ffc2a8, #f07a4a 70%, #c4572e); }
@@ -152,10 +169,19 @@ body.race-play #hud, body.race-play #btn-bgm, body.race-play #toasts { visibilit
   .rc-btn-in .ic { font-size: 24px; }
   .rc-btn-in .lb { font-size: 12px; }
   .rc-btns { right: calc(var(--safe-r) + 14px); bottom: calc(var(--safe-b) + 12px); gap: 10px; }
-  .rc-rank b { font-size: 32px; }
-  .rc-prog { top: calc(var(--safe-t) + 54px); }
-  .rc-count { font-size: 80px; }
-  .rc-pop { top: calc(var(--safe-t) + 70px); font-size: 18px; }
+  /* v0.10.2 スマホ横：じゅんい 46・しゅう 32・こえ 22（魚の ▼ より 上に おさめる） */
+  .rc-lap { top: calc(var(--safe-t) + 6px); font-size: 20px; padding: 1px 14px 3px; }
+  .rc-lap b { font-size: 32px; }
+  .rc-rank { top: calc(var(--safe-t) + 5px); font-size: 24px; }
+  .rc-rank b { font-size: 46px; }
+  .rc-prog { top: calc(var(--safe-t) + 64px); height: 10px; width: min(330px, 44vw); }
+  .rc-prog i { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+  .rc-prog i.me { width: 20px; height: 20px; margin: -10px 0 0 -10px; }
+  .rc-quit { top: calc(var(--safe-t) + 6px); min-height: 48px; font-size: 17px; padding: 0 14px 0 10px; }
+  .rc-count { font-size: 80px; top: 48%; }
+  .rc-pop { top: calc(var(--safe-t) + 84px); font-size: 22px; padding: 3px 18px 4px; }
+  .rc-pop.pk-lap, .rc-pop.pk-last { font-size: 36px; }
+  .rc-pop.pk-goal { font-size: 56px; top: 28%; }
 }
 @media (min-height: 600px) and (min-width: 900px) {
   .rc-stick { width: 160px; height: 160px; left: calc(var(--safe-l) + 30px); bottom: calc(var(--safe-b) + 30px); }

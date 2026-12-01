@@ -17,6 +17,7 @@ import * as tutorial from './ui/tutorial.js';
 import { initAwake, awakeState } from './ui/awake.js';
 import { initBgmUi, wirePicker, bgmNow } from './ui/bgm-ui.js';
 import { makeClock, clockOf } from './ui/clock.js';   // v0.8 ゆめ係：HUD の とけい
+import { initFly, fly, hudText } from './ui/flyfx.js';   // v0.10.2 とぶコイン係：もらった コイン・ハートが 上へ とぶ
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
@@ -61,11 +62,14 @@ async function boot() {
     saveNow() { this.dirty = false; S.save(state); },
     go, refreshHud,
     /** コインを足して数字を跳ねさせる */
-    coins(n, why) { const got = S.addCoins(state, n); if (got) { bumpCoins(); if (why) toast(`+${got} コイン  ${why}`, 'gold'); refreshHud(); this.markDirty(); } return got; },
+    coins(n, why, from = null) { const c0 = state.coins; const got = S.addCoins(state, n); if (got) { fly('coin', state.coins - c0, from);   /* 上限で へった ときも ほんとうに ふえた ぶん だけ */ if (why) toast(why, 'gold'); refreshHud(); this.markDirty(); } return got; },
+    /** v0.10.2：もらった コイン（'coin'）・ハート（'heart'）を from（要素・{x,y}・null）から 上の 集計へ とばす。セーブの 値は さきに ふやして おく */
+    fly,
     /** sim のできごとを画面に出す */
     handleEvents(events) { for (const ev of events || []) this.emit('sim', ev); },
   };
   window.G = G;   // 確認用
+  initFly(G);
   G.iap = IAP; G.iapHealed = healed;   // v0.7 課金係（画面は js/ui/premium.js）
 
   // ---------- 画面の切り替え ----------
@@ -126,8 +130,9 @@ async function boot() {
     }
     hudClock.update(m);
     $('#hud-clock-t').textContent = clockOf(m).text;
-    $('#hud-coin-n').textContent = state.coins;
-    $('#hud-heart-n').textContent = state.hearts > 9999 ? '9999＋' : String(state.hearts || 0);
+    // v0.10.2：とんでいる とちゅうの ぶんだけ おくらせて 出す（とどく たびに ふえる。さいごは かならず 本当の 数）
+    $('#hud-coin-n').textContent = hudText('coin', state.coins);
+    $('#hud-heart-n').textContent = hudText('heart', state.hearts || 0);
     $('#hud-heart-day').textContent = `きょう ${Math.min(state.daily.hearts || 0, sim.balance().HEART.perDay ?? 20)}／${sim.balance().HEART.perDay ?? 20}`;
     document.body.classList.toggle('night', ph === 'night');
     if (ph !== lastPhase) { lastPhase = ph; G.emit('phase', ph); }

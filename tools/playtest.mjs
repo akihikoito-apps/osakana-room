@@ -420,7 +420,7 @@ async function run(browser, base, W, H) {
       if (!pos) continue;
       await p.mouse.click(pos.x, pos.y + 2);
       await p.waitForTimeout(250);
-      if (await p.evaluate(() => !!document.querySelector('.pop-heart'))) {
+      if (await p.evaluate(() => !!document.querySelector('.pop-heart, .fly-pill.heart'))) {   // v0.10.2：「＋1」は 上へ とぶ
         popSeen = true;
         if (!popShot) { popShot = true; const f = join(OUT, `${tag}_32a_heart_plus1.png`); await p.screenshot({ path: f }); shots.push(f); }
       }
@@ -428,6 +428,8 @@ async function run(browser, base, W, H) {
     }
     if (await p.evaluate(() => document.body.classList.contains('photo'))) { notes.push('（魚の タップで しゃしんに なった ので もどした）'); await p.click('#photo-exit'); }
     await p.waitForTimeout(300);
+    // v0.10.2：とんでいる ハートが とどいて から くらべる（とんでいる あいだは 表示が わざと おくれる）
+    await p.waitForFunction(() => !document.querySelector('.fly-mark'), null, { timeout: 4000 }).catch(() => notes.push('【不具合】とぶ ハートが きえない'));
     await shot('32_hearts');
     const h1 = await p.evaluate(() => ({ h: G.state.hearts, d: G.state.daily.hearts, text: document.getElementById('hud-heart-n')?.textContent, card: !document.getElementById('fish-card').hidden }));
     notes.push(`ハート ${JSON.stringify(h0)} → ${JSON.stringify(h1)}`);

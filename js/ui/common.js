@@ -61,9 +61,14 @@ export function popAt(x, y, html, cls = 'pop-coin') {
   return p;
 }
 
+// v0.10.2 とぶコイン係：もらった コインは js/ui/flyfx.js の fly() で とばす。bumpCoins は へった（買いもの）とき 用。
+// へった ときは とんでいる とちゅうの コインを すぐ たして 本当の 数に もどす（flyfx が ここに つなぐ）
+let bumpHook = null;
+export const onBumpCoins = (fn) => { bumpHook = fn; };
 export function bumpCoins() {
   const c = $('#hud-coins');
   c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
+  bumpHook?.();
 }
 
 export const STAGE_LABEL = ['ちびっこ', 'おとな', 'ビッグ'];

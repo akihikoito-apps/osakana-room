@@ -1,6 +1,6 @@
 // すいそう画面：3D水槽・ゲージ・お世話ボタン・魚のカード・ヒント。
 import { createAquarium } from '../aquarium/index.js';
-import { $, $$, el, toast, popAt, bumpCoins, dialog } from './common.js';
+import { $, $$, el, toast, popAt, dialog } from './common.js';
 import { lightOf } from '../state.js';
 import { sizeWord, forecastWord, eiyoLevel, FOODS, EIYO } from '../size.js';   // v0.6 個体差（個体差係）
 import { hasStats, statsRows } from './raceCard.js';   // v0.10 のうりょく係：カードの のうりょく タブ
@@ -591,11 +591,7 @@ function onEat(uid, kind) {
   if (kind === 'vitamin') { onVitaminEat(uid); return; }
   const r = G.sim.feedEat(G.state, uid);
   if (!r) return;
-  if (r.coin) {
-    const p = aq?.screenPosOf(uid);
-    if (p) popAt(p.x, p.y - 28, `+${r.coin} <span class="coin-ic sm"></span>`);
-    bumpCoins();
-  }
+  if (r.coin) G.fly('coin', r.coin, fishAt(uid, -28));   // v0.10.2：＋の 数と コインが 上の 集計へ とぶ
   G.emit('action', { type: 'feed', result: { ate: [uid] } });
   G.handleEvents(r.events);
   G.refreshHud();
@@ -603,21 +599,28 @@ function onEat(uid, kind) {
 }
 
 function reward(coin, b) {
-  if (!coin) return;
-  const r = b.getBoundingClientRect();
-  popAt(r.left + r.width / 2, r.top, `+${coin} <span class="coin-ic sm"></span>`);
-  bumpCoins();
+  if (coin) G.fly('coin', coin, b);   // v0.10.2：ボタンから 上の 集計へ とぶ
+}
+/** v0.10.2：魚の いち（画面の CSS px）。見えない ときは null（画面の まんなかから とぶ） */
+function fishAt(uid, dy = 0) {
+  const p = aq?.screenPosOf(uid);
+  if (!p) return null;
+  const o = $('#tank-pops')?.getBoundingClientRect();
+  return { x: p.x + (o?.left || 0), y: p.y + dy + (o?.top || 0) };
 }
 
 // ---------- 魚を タップ ----------
 function onTapFish(uid) {
   justTapped = true;
   if (tw) { tweezersTap(uid); return; }   // v0.7 ピンセット モード中の タップは なでる では なく えさ
+  const h0 = G.state.hearts || 0;
   const r = G.sim.pet(G.state, uid, Date.now(), G.tank());
   if (r.ok && r.react) {
     aq.react(uid, r.react);
-    if (r.heart) { flyHeart(uid); plusOne(uid); }
-    if (r.coin) { toast(`+${r.coin} コイン  なでて もらって うれしいな`, 'gold'); bumpCoins(); G.refreshHud(); }
+    // v0.10.2：「＋1」と ハートが 上の 集計へ とぶ（とどいたら ふえる）。コインも おなじ
+    if (r.heart) G.fly('heart', (G.state.hearts || 0) - h0, fishAt(uid, -34));
+    // コインは ハートの ピルと かさならない ように 魚の 下から すこし おくれて
+    if (r.coin) { G.fly('coin', r.coin, fishAt(uid, 30), { delay: 160 }); toast('なでて もらって うれしいな', 'gold'); }
     if (r.justFull || (r.dayFull && !heartDoneShown)) { heartDoneShown = true; toast(G.sim.balance().HEART?.doneLine || 'また あしたね'); }
     else if (r.weak && !r.heart) toast(G.sim.balance().HEART?.restLine || 'いまは やすんでいるよ');
     G.emit('action', { type: 'pet', uid });
@@ -630,28 +633,8 @@ function onTapFish(uid) {
   armCardClose();
 }
 
-/** 出た ハートを 上の帯の ハートへ とばして かぞえる */
-function flyHeart(uid) {
-  const p = aq?.screenPosOf(uid);
-  const dst = $('#hud-hearts').getBoundingClientRect();
-  const n = G.state.hearts;
-  if (!p || matchMedia('(prefers-reduced-motion: reduce)').matches) { G.refreshHud(); bumpHearts(); return; }
-  const h = el('div', { class: 'fly-heart' }, el('span', { class: 'heart-ic' }));
-  h.style.left = p.x + 'px'; h.style.top = (p.y - 20) + 'px';
-  document.getElementById('app').append(h);
-  requestAnimationFrame(() => { h.style.transform = `translate(${dst.left + 20 - p.x}px, ${dst.top + dst.height / 2 - p.y + 20}px) scale(0.7)`; h.style.opacity = '0.9'; });
-  setTimeout(() => { h.remove(); G.refreshHud(); bumpHearts(); }, 470);
-}
+// v0.10.2：なでた ハートの とぶ うごきは js/ui/flyfx.js（G.fly）に まとめた（コインと おなじ しくみ）
 let heartDoneShown = false;
-/** なでた ところに「＋1」 */
-function plusOne(uid) {
-  const p = aq?.screenPosOf(uid);
-  if (p) popAt(p.x, p.y - 34, '<span class="heart-ic sm"></span>＋1', 'pop-coin pop-heart');
-}
-function bumpHearts() {
-  const c = $('#hud-hearts');
-  c.classList.remove('bump'); void c.offsetWidth; c.classList.add('bump');
-}
 
 function showTag(uid) {
   const f = G.tank().fish.find((x) => x.uid === uid);
@@ -926,9 +909,9 @@ function onSimEvent(ev) {
     if (visible) {
       aq.react(ev.uid, 'thanks');
       const p = aq.screenPosOf(ev.uid);
-      if (p) popAt(p.x, p.y - 20, `ありがとう！ +${ev.coin} <span class="coin-ic sm"></span>`);
-    } else toast(`${name}から ありがとう！ +${ev.coin}`, 'gold');
-    bumpCoins();
+      if (p) popAt(p.x, p.y - 44, 'ありがとう！');
+      G.fly('coin', ev.coin, fishAt(ev.uid, -20));   // v0.10.2：＋の 数と コインは 上の 集計へ とぶ
+    } else { toast(`${name}から ありがとう！`, 'gold'); G.fly('coin', ev.coin, $('#toasts')?.lastElementChild); }
   } else if (ev.type === 'react') {
     if (visible) aq.react(ev.uid, ev.kind);
   } else if (ev.type === 'grow') {

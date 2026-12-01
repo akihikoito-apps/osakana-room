@@ -1,6 +1,6 @@
 // チュートリアル：js/data/tutorial.js の steps を順に進める。
 // ふきだし・光る目印・ほかのボタンを押せなくする（lockOthers）を受け持つ。
-import { $, $$, el, toast, bumpCoins } from './common.js';
+import { $, $$, el, toast } from './common.js';
 import * as shop from './shop.js';
 
 let G = null;
@@ -126,7 +126,8 @@ function finish() {
   G.state.tutorial.done = true;
   hideGuide();
   const c = T.doneReward?.coin || 0;
-  if (c) { G.state.coins += c; bumpCoins(); toast(`おいわいに +${c} コイン！`, 'gold'); }
+  // v0.10.2：おいわいの ことばから ＋の 数と コインが 上の 集計へ とぶ
+  if (c) { G.state.coins += c; toast('おいわいの コインだよ！', 'gold'); G.fly('coin', c, $('#toasts')?.lastElementChild); }
   G.refreshHud();
   G.saveNow();
   G.handleEvents(G.sim.checkMissions(G.state));

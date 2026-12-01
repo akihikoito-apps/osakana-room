@@ -198,14 +198,16 @@ function stopRace() {
   clearTimeout(resultTimer);
   if (S3) { S3.dispose(); S3 = null; }
   R = null; goalAt = 0;
+  clearTimeout(popTimer);   // v0.10.2 まえの こえの タイマーが つぎの レースの こえを けさない よう（agy）
   resetInput();
   if (clockStopped && G?.clock) { G.clock.start(); clockStopped = false; }
 }
 
 function hud() {
+  hudKey = ''; lastRank = 0;   // v0.10.2 つぎの レースでも さいしょから かきなおす
   return el('div', { class: 'rc-hud' },
     el('div', { class: 'rc-lap' }, el('b', { id: 'rc-lap-n', text: '1' }), el('span', { id: 'rc-lap-t', text: `／${COURSES[level].laps}しゅう` })),
-    el('div', { class: 'rc-rank' }, el('b', { id: 'rc-rank-n', text: '4' }), el('span', { text: 'い' })),
+    el('div', { class: 'rc-rank', 'data-rank': '4' }, el('b', { id: 'rc-rank-n', text: '4' }), el('span', { text: 'い' })),
     el('div', { class: 'rc-prog', id: 'rc-prog' }, ...fishList.map((x) => el('i', { 'data-id': x.id, class: x.id === 'me' ? 'me' : '' }))),
     el('button', { class: 'rc-quit', 'aria-label': 'やめる', onclick: onQuit }, el('span', { text: '⏸' }), el('span', { class: 'lb', text: 'やめる' })),
     el('div', { class: 'rc-count', id: 'rc-count', text: '3' }),
@@ -331,7 +333,7 @@ function onEvent(ev) {
   if (ev.type === 'rock') pop('ごつん！ いわは ジャンプ！', 'bad');
   if (ev.type === 'ring') pop('あわの わ！ びゅーん', 'good');
   if (ev.type === 'over') pop('ジャンプ せいこう！', 'good');
-  if (ev.type === 'lap') pop(R.player.lap === R.course.laps - 1 ? 'さいごの 1しゅう！' : `${R.player.lap + 1}しゅうめ`, 'lap');
+  if (ev.type === 'lap') { if (R.player.lap === R.course.laps - 1) pop('さいごの 1しゅう！', 'last'); else pop(`${R.player.lap + 1}しゅうめ`, 'lap'); }
   if (ev.type === 'finish') { pop('ゴール！', 'goal'); }
 }
 
@@ -339,12 +341,15 @@ let popTimer = 0;
 function pop(text, kind, ms) {
   const p = $('#rc-pop');
   if (!p) return;
+  // v0.10.2 「いわ だ！ ジャンプ！」は ほめことばで うわがき しない（Codex）
+  if (!p.hidden && p.classList.contains('pk-hint') && (kind === 'good' || kind === 'me')) return;
   p.textContent = text; p.className = 'rc-pop pk-' + kind; p.hidden = false;
   clearTimeout(popTimer);
-  popTimer = setTimeout(() => { p.hidden = true; }, ms || (kind === 'lap' ? 1400 : 900));
+  // こどもが よめる ながさ（まえは 0.9びょう）
+  popTimer = setTimeout(() => { p.hidden = true; }, ms || (kind === 'lap' || kind === 'last' ? 2000 : kind === 'hint' ? 1600 : 1400));
 }
 
-let hudKey = '';
+let hudKey = '', lastRank = 0, bumpAt = 0;
 function updateHud() {
   if (!R) return;
   const me = R.player;
@@ -353,8 +358,15 @@ function updateHud() {
   const key = lap + '|' + rank;
   if (key !== hudKey) {
     hudKey = key;
-    const ln = $('#rc-lap-n'); if (ln) ln.textContent = String(lap);
-    const rn = $('#rc-rank-n'); if (rn) { rn.textContent = String(rank); rn.parentElement.dataset.rank = String(rank); }
+    const ln = $('#rc-lap-n'); if (ln) { ln.textContent = String(lap); ln.parentElement.classList.toggle('last', R.course.laps > 1 && lap === R.course.laps); }
+    const rn = $('#rc-rank-n');
+    if (rn) {
+      rn.textContent = String(rank); rn.parentElement.dataset.rank = String(rank);
+      // じゅんいが かわったら ぽよん（レース中だけ・れんだ しない）
+      const t = performance.now();
+      if (lastRank && rank !== lastRank && R.phase === 'run' && t - bumpAt > 300) { bumpAt = t; rn.classList.remove('bump'); void rn.offsetWidth; rn.classList.add('bump'); }
+      lastRank = rank;
+    }
   }
   // すすみぐあい（ぜんたいの きょり）
   for (const r of R.racers) {
@@ -373,9 +385,10 @@ function updateHud() {
   if (R.phase === 'run' && !me.finished && (level === 'easy' || me.lap === 0)) {
     const near = obstaclesAhead(R.course, me.s, 9).find(({ o, dist }) => o.kind === 'rock' && dist > 2 && Math.abs(me.lat - o.lat) < o.w + 0.9);
     const jb = document.querySelector('.rc-jump');
-    if (jb) jb.classList.toggle('hint', !!near && !me.air);
+    // v0.10.2 クラス名は rc-jhint（style.css の 水槽ヒント .hint と ぶつかって ボタンが よこに のびていた。agy）
+    if (jb) jb.classList.toggle('rc-jhint', !!near && !me.air);
     if (near && !hintShown[near.o.s] && !me.air) { hintShown[near.o.s] = 1; pop('いわ だ！ ジャンプ！', 'hint'); }
-  } else document.querySelector('.rc-jump')?.classList.remove('hint');
+  } else document.querySelector('.rc-jump')?.classList.remove('rc-jhint');
 }
 
 // ---------------- けっか ----------------
@@ -384,6 +397,7 @@ function finishRace(rank, time) {
   const order = R.standings();
   const names = order.map((r) => ({ id: r.id, name: fishList.find((x) => x.id === r.id)?.name || '', me: r.isPlayer, sp: fishList.find((x) => x.id === r.id) }));
   const f = findFish(pickUid);
+  const h0 = G.state.hearts || 0;   // v0.10.2 とぶコイン係：ほんとうに ふえた ハートの 数（上限で へる ことが ある）
   const res = f ? reward().finish(G.state, pickUid, level, rank, { time }) : { ok: false };
   cancelAnimationFrame(raf); raf = 0;
   if (S3) { S3.dispose(); S3 = null; }
@@ -391,7 +405,6 @@ function finishRace(rank, time) {
   if (clockStopped && G.clock) { G.clock.start(); clockStopped = false; }
   document.body.classList.remove('race-play');
   if (res.ok) {
-    if (res.coins || res.first) bumpCoins();
     G.refreshHud(); G.markDirty(); G.saveNow();
     G.emit('changed');
     G.handleEvents(res.events);
@@ -423,4 +436,12 @@ function finishRace(rank, time) {
         res.ok && res.unlocked ? el('button', { class: 'btn primary', text: `つぎの レース（${LEVEL_NAME[res.unlocked]}）▶`, onclick: () => { level = res.unlocked; const ff = findFish(pickUid); if (ff && canOf(ff).ok) startRace(); else renderSelect(); } }) : null,
         el('button', { class: 'btn soft', text: '🐟 ほかの さかな', onclick: renderSelect }),
         el('button', { class: 'btn soft', text: '🏠 へやへ', onclick: () => G.go('room') })))));
+  // v0.10.2 とぶコイン係：ごほうびの 字から ハート・コインが 上の 集計へ とぶ（とどく たびに ふえる）
+  if (res.ok && G.fly) {
+    [...body.querySelectorAll('.rc-rprize')].forEach((p, i) => {   // かさならない ように 1つずつ ずらす
+      const o = { delay: 400 + i * 700 };   // まず けっかを 見て から・まえの ピルが はなれて から つぎ
+      if (p.querySelector('.heart-ic')) G.fly('heart', (G.state.hearts || 0) - h0, p, o);
+      else G.fly('coin', p.classList.contains('first') ? res.first : res.coins, p, o);
+    });
+  }
 }
