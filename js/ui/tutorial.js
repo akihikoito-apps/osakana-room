@@ -40,6 +40,7 @@ export function init(g) {
   G.on('screen', () => { checkAuto(); render(); });
   G.on('changed', () => { checkAuto(); });
   G.on('shopRendered', () => render());
+  G.on('roomMenu', () => render());   // v0.10.3：メニューを ひらいた・とじた → ゆびさしを かえる
   window.addEventListener('resize', () => render());
   setInterval(() => { if (!G.state.tutorial.done) placeArrow(); }, 400);
 }
@@ -137,7 +138,7 @@ function finish() {
 
 function hideGuide() {
   $('#guide').hidden = true; $('#guide-arrow').hidden = true;
-  document.body.classList.remove('tut-shop');
+  document.body.classList.remove('tut-shop', 'tut-menu');
   $$('.guide-target').forEach((e) => e.classList.remove('guide-target'));
 }
 
@@ -145,7 +146,12 @@ function hideGuide() {
 function targetEl(st) {
   if (!st?.target) return null;
   const scr = G.screen;
-  const toShop = () => (scr === 'room' ? $('#room-nav [data-go="shop"]') : $('#btn-back'));
+  // v0.10.3：へやでは まず「メニュー」、ひらいたら なかの「おみせ」を さす（メニューが ない ときは おみせ ちょくせつ）
+  const toShop = () => {
+    if (scr !== 'room') return $('#btn-back');
+    const mb = $('#btn-room-menu');
+    return mb && !G.roomMenu?.isOpen() ? mb : $('#room-nav [data-go="shop"]');
+  };
   const tg = st.target;
   if (tg === 'tank') return scr === 'room' ? $('#room-tank') : scr === 'tank' ? null : $('#btn-back');
   if (tg === 'shopButton') return scr === 'shop' ? null : toShop();
@@ -206,6 +212,8 @@ function render() {
   document.body.classList.toggle('tut-shop', inShop);
   g.classList.toggle('inshop', inShop);
   g.classList.toggle('top', G.screen === 'room' && st.target !== 'helpButton');   // ヘルプ（ひだりうえ）を さす ときは したに
+  g.classList.toggle('menu', G.screen === 'room' && !!G.roomMenu?.isOpen());   // v0.10.3：メニューが ひらいて いる ときは メニューと かさならない ばしょへ（css/roommenu.css）
+  document.body.classList.toggle('tut-menu', !!st.lockOthers);   // v0.10.3：おせない「とじる」は かくす（agy の 点検）
   if (st.target === 'helpButton' && G.screen !== 'room') { clearTimeout(autoGo); autoGo = setTimeout(() => { if (cur()?.target === 'helpButton' && G.screen !== 'room') G.go('room'); }, 700); }
   if (inShop) { const r = $('#shop-guide-slot').getBoundingClientRect(); g.style.top = r.top + 'px'; } else g.style.top = '';
   g.hidden = false;

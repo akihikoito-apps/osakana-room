@@ -8,6 +8,7 @@ import * as sim from './sim.js';
 import * as IAP from './iap.js';   // v0.7 課金係
 import { $, $$, toast, bumpCoins, dialog, el } from './ui/common.js';
 import * as room from './ui/room.js';
+import * as roomMenu from './ui/roommenu.js';   // v0.10.3 メニュー係：へやの「メニュー」
 import * as tankUi from './ui/tank.js';
 import * as shop from './ui/shop.js';
 import * as dex from './ui/dex.js';
@@ -327,7 +328,7 @@ async function boot() {
   $('#hud-hearts').addEventListener('click', () => toast('さかなを なでると ハートが たまるよ'));
 
   // ---------- 各画面 ----------
-  room.init(G); tankUi.init(G); shop.init(G); dex.init(G); missions.init(G); photo.init(G); tutorial.init(G);
+  room.init(G); roomMenu.init(G); tankUi.init(G); shop.init(G); dex.init(G); missions.init(G); photo.init(G); tutorial.init(G);
   // v0.5：ヘルプ・こうしん りれき（案内係）／ミニゲーム・かりすいそう・プレイヤー（ゲーム係）。無くても うごく
   for (const m of await Promise.all(['./ui/help.js', './ui/changelog.js', './ui/minigame.js', './ui/box.js', './ui/player.js', './ui/storage.js', './ui/adventure.js', './ui/premium.js', './ui/draw.js', './ui/autocare.js', './ui/race.js'].map(optional))) m.init?.(G);   // v0.7 premium：課金係・v0.8 draw：おえかき係・v0.9 autocare：おせわき係・v0.10 race：レース係
 

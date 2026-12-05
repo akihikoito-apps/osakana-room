@@ -111,7 +111,7 @@ async function audit(p) {
       }
       return r;
     };
-    const MODAL = '#celebrate, #dialog, #guide, #bgm-picker';
+    const MODAL = '#celebrate, #dialog, #guide, #bgm-picker, #room-menu';   // v0.10.3：へやの メニューも うしろを くらく して かぶせる
     for (let i = 0; i < btns.length; i++) for (let j = i + 1; j < btns.length; j++) {
       const A = btns[i], Bt = btns[j];
       if (A.contains(Bt) || Bt.contains(A)) continue;
@@ -142,6 +142,12 @@ async function run(browser, base, W, H) {
       return true;
     });
     if (wasIdle) await p.waitForTimeout(600);
+    // v0.10.3：へやの いきさき（おみせ・ずかん・ミッション・ミニゲーム・おやすみすいそう・そうこ・レース・ぼうけん）は「メニュー」の なか。
+    // とじて いたら、ひとと おなじように まず「メニュー」を おして ひらく
+    if (typeof sel === 'string' && /#room-nav|#btn-race|#btn-adventure/.test(sel)) {
+      const closed = await p.evaluate(() => G.screen === 'room' && !!document.getElementById('btn-room-menu') && !!document.getElementById('room-menu')?.hidden);
+      if (closed) { await rawClick('#btn-room-menu'); await p.waitForTimeout(300); }
+    }
     return rawClick(sel, opts);
   };
   const errors = [], warns = [], notes = [], shots = [], audits = {};
@@ -186,8 +192,14 @@ async function run(browser, base, W, H) {
   await p.waitForFunction(() => window.G && G.state, null, { timeout: 20000 });
   await p.waitForTimeout(1000);
   await shot('01_room_start');
-  // 2. チュートリアル
+  // 2. チュートリアル（v0.10.3：まず「メニュー」を さす → ひらいたら「おみせ」を さす）
+  const pointed = () => p.evaluate(() => { const t = document.querySelector('.guide-target'); return t ? (t.id || t.dataset.go || t.className) : null; });
+  if ((await pointed()) !== 'btn-room-menu') notes.push('【不具合】チュートリアルの さいしょに「メニュー」を さして いない: ' + (await pointed()));
+  await p.click('#btn-room-menu'); await p.waitForTimeout(400);
+  await shot('01b_tut_menu_open');
+  if ((await pointed()) !== 'shop') notes.push('【不具合】メニューを ひらいても「おみせ」を さして いない: ' + (await pointed()));
   await p.click('#room-nav [data-go="shop"]');
+  if (await p.evaluate(() => !document.getElementById('room-menu')?.hidden)) notes.push('【不具合】おみせへ いっても メニューが とじない');
   await shot('02_tut_shop');
   await buy('medaka');
   await shot('03_tut_bought');
@@ -288,6 +300,23 @@ async function run(browser, base, W, H) {
   await shot('17_dex');
   await p.click('#btn-back'); await p.waitForTimeout(300);
   await shot('18_room_after');
+  // v0.10.3 メニュー：ひらく → 8つ ある → ✕ で とじる → もういちど ひらいて うしろを おして とじる
+  {
+    if (await p.evaluate(() => !!document.querySelector('#room-nav [data-go="shop"]')?.getClientRects().length)) notes.push('【不具合】メニューを ひらく まえから おみせが 見えて いる');
+    await p.click('#btn-room-menu'); await p.waitForTimeout(400);
+    await shot('18b_room_menu');
+    const seen = await p.evaluate(() => [...document.querySelectorAll('#room-nav > *')].filter((e) => e.getClientRects().length).map((e) => e.dataset.go || e.id));
+    notes.push('v0.10.3 メニューの なか: ' + seen.join(' '));
+    // そうこ は 6ばんめの すいそうが ひらく まで 出ない（storage.js）。ほかの 7つは チュートリアルの あと かならず ある
+    const need = ['shop', 'dex', 'missions', 'btn-adventure', 'minigame', 'btn-race', 'box'];
+    const lack = need.filter((k) => !seen.includes(k));
+    if (lack.length || seen.filter((k) => need.includes(k)).join() !== need.join()) notes.push('【不具合】チュートリアルの あと メニューの なかみ・ならびが ちがう: ' + seen.join(' '));
+    await p.click('#room-menu .rm-close'); await p.waitForTimeout(300);
+    if (await p.evaluate(() => !document.getElementById('room-menu').hidden)) notes.push('【不具合】「とじる」で メニューが とじない');
+    await p.click('#btn-room-menu'); await p.waitForTimeout(300);
+    await p.mouse.click(8, H - 8); await p.waitForTimeout(300);
+    if (await p.evaluate(() => !document.getElementById('room-menu').hidden || G.screen !== 'room')) notes.push('【不具合】うしろを おしても メニューが とじない');
+  }
   // しゃしん
   await p.click('#room-tank'); await p.waitForTimeout(1200);
   await p.click('#care [data-care="photo"]');

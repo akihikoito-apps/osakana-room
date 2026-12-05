@@ -28,11 +28,12 @@ export function init(g) {
     el('div', { id: 'race-body' }));
   $('#app').append(sec);
   G.addScreen('race', { show, hide }, { sheet: false });
-  // へやの ボタン（ぼうけんの 上）
+  // へやの ボタン（v0.10.3 メニュー係：「メニュー」の なか。わくが なければ まえの とおり ぼうけんの 上）
   const b = el('button', { id: 'btn-race', 'aria-label': 'レース' },
     el('span', { class: 'rb-ic', text: '🏁' }), el('span', { class: 'rb-lb', text: 'レース' }));
   b.addEventListener('click', () => G.go('race'));
-  $('#scr-room').append(b);
+  const slot = $('#room-nav [data-for="race"]');
+  if (slot) slot.replaceWith(b); else $('#scr-room').append(b);
   const nav = () => { b.hidden = !G.state.tutorial.done; };
   nav();
   G.on('screen', nav);

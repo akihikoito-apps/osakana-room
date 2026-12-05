@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="css/stats.css">   <!-- v0.10 のうりょく係：魚カードの のうりょく -->
 <link rel="stylesheet" href="css/race.css">   <!-- v0.10 レース係：レースボタン・レース がめん -->
 <link rel="stylesheet" href="css/flyfx.css">   <!-- v0.10.2 とぶコイン係：もらった コイン・ハートが 上へ とぶ -->
+<link rel="stylesheet" href="css/roommenu.css">   <!-- v0.10.3 メニュー係：へやの「メニュー」 -->
 </head>
 <body>
 <div id="app">
@@ -46,15 +47,25 @@
       <div id="room-slots"></div>
       <div id="room-tank-tip" class="tip-bubble">タップ してね</div>
     </div>
-    <nav id="room-nav" class="dock">
-      <button class="nav-btn" data-go="shop"><span class="nav-ic">🛒</span><span class="lb">おみせ</span></button>
-      <button class="nav-btn" data-go="dex"><span class="nav-ic">📖</span><span class="lb">ずかん</span></button>
-      <button class="nav-btn" data-go="missions"><span class="nav-ic">⭐</span><span class="lb">ミッション</span><span class="badge" hidden></span></button>
-      <!-- v0.5 ゲーム係：ミニゲーム・おやすみすいそう（G.addScreen で とうろく）・v0.6 そうこ -->
-      <button class="nav-btn" data-go="minigame" hidden><span class="nav-ic">🎮</span><span class="lb">ミニゲーム</span></button>
-      <button class="nav-btn" data-go="box" hidden><span class="nav-ic">💤</span><span class="lb">おやすみ<br>すいそう</span></button>
-      <button class="nav-btn" data-go="storage" hidden><span class="nav-ic">📦</span><span class="lb">そうこ</span></button>
-    </nav>
+    <!-- v0.10.3 メニュー係：右下の「メニュー」で まんなかに 4×2 の いきさきを ひらく（js/ui/roommenu.js）。
+         なかの #room-nav は もとの なまえの まま（hidden・バッジ・チュートリアルの しくみを そのまま つかう） -->
+    <button id="btn-room-menu" class="room-menu-btn" aria-label="メニュー" aria-expanded="false"><span class="rmb-ic">☰</span><span class="lb">メニュー</span><span class="badge" hidden></span></button>
+    <div id="room-menu" hidden>
+      <div class="rm-box" role="dialog" aria-label="メニュー">
+        <div class="rm-head"><span class="rm-title">どこへ いく？</span><button class="rm-close" aria-label="とじる"><span class="rm-x">✕</span><span class="lb">とじる</span></button></div>
+        <nav id="room-nav">
+          <button class="nav-btn" data-go="shop"><span class="nav-ic">🛒</span><span class="lb">おみせ</span></button>
+          <button class="nav-btn" data-go="dex"><span class="nav-ic">📖</span><span class="lb">ずかん</span></button>
+          <button class="nav-btn" data-go="missions"><span class="nav-ic">⭐</span><span class="lb">ミッション</span><span class="badge" hidden></span></button>
+          <i class="rm-slot" data-for="adventure" hidden></i><!-- ぼうけん（js/ui/adventure.js が ここに おく） -->
+          <!-- v0.5 ゲーム係：ミニゲーム・おやすみすいそう（G.addScreen で とうろく）・v0.6 そうこ -->
+          <button class="nav-btn" data-go="minigame" hidden><span class="nav-ic">🎮</span><span class="lb">ミニゲーム</span></button>
+          <i class="rm-slot" data-for="race" hidden></i><!-- レース（js/ui/race.js が ここに おく） -->
+          <button class="nav-btn" data-go="box" hidden><span class="nav-ic">💤</span><span class="lb">おやすみ<br>すいそう</span></button>
+          <button class="nav-btn" data-go="storage" hidden><span class="nav-ic">📦</span><span class="lb">そうこ</span></button>
+        </nav>
+      </div>
+    </div>
     <!-- v0.5：へやの すみの ちいさな ボタン（プレイヤー＝ゲーム係、ヘルプ・こうしん りれき＝案内係）-->
     <div id="room-corner">
       <button class="corner-btn" id="btn-player" data-go="player" hidden><span class="nav-ic">👤</span><span class="lb">プレイヤー</span></button>

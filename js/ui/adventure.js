@@ -1,5 +1,5 @@
 // ぼうけん の 画面（v0.6 ぼうけん係）。しくみは js/adventure.js。
-// - へやの 左下に「ぼうけん」ボタン（はじめから 見える。ひらく まえは かぎ＋「ハートを 300 あつめよう」＋ いま なんこ）。
+// - へやの「メニュー」の なかに「ぼうけん」ボタン（v0.10.3 まえは 左下。はじめから 見える。ひらく まえは かぎ＋「ハート ○／300」）。
 // - ひらいたら おいわい（いけの すいそう・ガサガサの あみ の プレゼント）。
 // - ぼうけん画面：行き先の カード（balance.js ADVENTURE.places）→ うみ（つり）・いけ（ガサガサ）。
 // - 画面の 部品は ここで つくる（index.html には css の link だけ）。
@@ -76,7 +76,9 @@ function buildRoomButton() {
       el('span', { class: 'arb-bar' }, el('i'))),
     el('span', { class: 'arb-badge', hidden: true }));
   b.addEventListener('click', onRoomButton);
-  $('#scr-room').append(b);
+  // v0.10.3 メニュー係：へやの「メニュー」の なか（おみせ・ずかん・ミッションの となり）。わくが なければ まえの とおり へやに
+  const slot = $('#room-nav [data-for="adventure"]');
+  if (slot) slot.replaceWith(b); else $('#scr-room').append(b);
 }
 
 function renderRoomButton(force) {
@@ -102,11 +104,11 @@ function renderRoomButton(force) {
     sub.replaceChildren(el('span', { class: 'heart-ic sm', 'aria-hidden': 'true' }), `ハートを ${p.need} あつめよう`);
     bar.hidden = false;
     bar.querySelector('i').style.width = Math.round((p.now / p.need) * 100) + '%';
-    bar.dataset.n = `あつめた ハート ${p.now}／${p.need}`;
+    bar.dataset.n = `ハート ${p.now}／${p.need}`;   // v0.10.3：メニューの マスに おさまる みじかさ
   }
   const bd = b.querySelector('.arb-badge');
   bd.hidden = !badge;
-  bd.textContent = badge === 'gasa' ? 'ガサガサ OK' : badge === 'catch' ? 'まってるよ' : badge === 'new' ? 'NEW' : '';
+  bd.textContent = badge === 'gasa' ? 'ガサガサ できるよ' : badge === 'catch' ? 'まってるよ' : badge === 'new' ? 'あたらしい' : '';   // v0.10.3：ひらがな・カタカナ だけに
   b.setAttribute('aria-label', open ? 'ぼうけん' : `ぼうけん（ハート ${p.now}／${p.need}）`);
 }
 
@@ -145,7 +147,7 @@ function maybeCelebrate() {
   const pages = [
     { pics: [pic('assets/items/adventure.png', '🧭')], text: 'ぼうけんに いけるように なったよ！', sub: `ハートが ${A.progress(s).need}こ たまったね。すごい！` },
     { pics: [pic(icon('tank_pond'), '🫙'), pic(icon('gasa_net'), '🥅')], text: 'プレゼント！ いけの すいそう と ガサガサの あみ', sub: stored ? 'へやが いっぱい なので、いけの すいそうは そうこに いれたよ。' : 'いけの すいそうは へやに おいたよ。' },
-    { pics: [pic('assets/adventure/bg_sea.jpg', '🌊'), pic('assets/adventure/bg_pond.jpg', '🌿')], text: 'へやの ひだりしたの「ぼうけん」から うみと いけに いけるよ！', sub: 'うみでは つり、いけでは ガサガサが できるよ。' },
+    { pics: [pic('assets/adventure/bg_sea.jpg', '🌊'), pic('assets/adventure/bg_pond.jpg', '🌿')], text: 'へやの「メニュー」の「ぼうけん」から うみと いけに いけるよ！', sub: 'うみでは つり、いけでは ガサガサが できるよ。' },
   ];
   let page = 0;
   const showPage = () => {

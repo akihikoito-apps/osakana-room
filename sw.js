@@ -1,6 +1,6 @@
 // オフラインで動くようにする サービスワーカー（部屋・ゲーム係）。
 // VERSION は js/version.js と かならず そろえる（ここが かわると 新しい版として 入れなおす）。
-const VERSION = '0.10.2';
+const VERSION = '0.10.3';
 const CACHE = 'osakana-room-' + VERSION;
 
 const FILES = [
@@ -18,6 +18,7 @@ const FILES = [
   'js/race/stats.js', 'js/data/raceStats.js', 'js/ui/raceCard.js', 'css/stats.css',   // v0.10 のうりょく係
   'js/race/course.js', 'js/race/physics.js', 'js/race/ai.js', 'js/race/race.js', 'js/race/reward.js', 'js/race/scene.js', 'js/ui/race.js', 'css/race.css',   // v0.10 レース係
   'js/ui/flyfx.js', 'css/flyfx.css',   // v0.10.2 とぶコイン係：もらった コイン・ハートが 上へ とぶ
+  'js/ui/roommenu.js', 'css/roommenu.css',   // v0.10.3 メニュー係：へやの「メニュー」
   'js/race/backdrop.js', 'assets/race/far_reef.png', 'assets/race/far_kelp.png', 'assets/race/far_cave.png',   // v0.10.1 レース景色係：海の 中の 景色
   'assets/race/props_reef.png', 'assets/race/props_kelp.png', 'assets/race/props_cave.png',
   'assets/race/school.png', 'assets/race/manta.png', 'assets/race/turtle.png', 'assets/race/whale.png',

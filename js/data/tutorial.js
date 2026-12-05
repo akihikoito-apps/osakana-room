@@ -23,7 +23,7 @@ export const TUTORIAL = {
   heaterWarmsNow: true,                           // ヒーターを うけとったら すいおん を すぐ 25ど に する（時計が とまっているので）
   doneReward: { coin: 50 },                       // さいごに「おいわい」で +50
   steps: [
-    { id: 't_hello',   say: 'ようこそ！ ここが きみの おへやだよ。さかなを むかえに「おみせ」へ いこう。', target: 'shopButton', wait: 'openShop', lockOthers: true },
+    { id: 't_hello',   say: 'ようこそ！ ここが きみの おへやだよ。さかなを むかえに「メニュー」の「おみせ」へ いこう。', target: 'shopButton', wait: 'openShop', lockOthers: true },
     { id: 't_fish',    say: 'すきな さかなを 1ぴき えらんでね。はじめてなら メダカが おすすめだよ。',     target: 'shopFish',   wait: 'buyFish',  lockOthers: true,
       give: null },
     { id: 't_tank',    say: '{name}が きたよ！ えさも つけておくね。すいそうを みに いこう。',             target: 'tank',       wait: 'openTank', lockOthers: true,
