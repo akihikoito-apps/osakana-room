@@ -190,8 +190,7 @@ export function grant(state, productId, tx, { tankId, kind = 'buy' } = {}) {
     where = 'tank';
     if (sim.fixThermo?.(t)) events.push({ type: 'thermoReset', tankId: t.id });
   } else {
-    f.boxedAt = state.clock.min;
-    (state.box ||= []).push(f);
+    sim.boxAdmit(state, f, { force: true });   // v0.11：とくべつの 子は おやすみの 上限に かぞえない（ペットショップにも えらべない）
   }
   const first = sim.addDex(state, f);
   state.iap.owned[productId] = { tx, at: Date.now(), uid: f.uid, speciesId: p.speciesId, test: isTest() };
@@ -224,8 +223,7 @@ export function heal(state) {
     if (!p || !sim.data().fishById[p.speciesId]) continue;
     if (all.some((f) => f.speciesId === p.speciesId && f.source === 'premium')) continue;
     const f = sim.createFish(state, p.speciesId, { source: 'premium' });
-    f.boxedAt = state.clock.min;
-    (state.box ||= []).push(f);
+    sim.boxAdmit(state, f, { force: true });   // v0.11：とくべつは 上限に かぞえない・ゆずれない（だから いない ＝ とりこぼし の まま）
     if (!state.dex[p.speciesId]) sim.addDex(state, f);
     rec.uid = f.uid;
     state.iap.log.push({ productId: pid, tx: rec.tx, at: Date.now(), kind: 'heal' });

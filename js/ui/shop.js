@@ -168,6 +168,7 @@ function reasonText(c, it) {
       return (it.water === 'salt' ? L.wrongWater : L.wrongWaterFresh || '').replaceAll('{name}', name) || 'この すいそうの みずには あわないよ';
     case 'needs': return (L.needs || '').replaceAll('{name}', name).replaceAll('{item}', sim.data().itemById[c.item]?.name || '');
     case 'locked': if (it.unlock === 'adventure') return `ハートを ${sim.balance().ADVENTURE?.openHearts ?? 300} あつめて ぼうけんが ひらくと かえるよ`;   // v0.6 いけの すいそう
+      if (it.unlock === 'deep') return `すいそうが ${sim.deep?.rule().openTanks ?? 6}つに なって しんかいが ひらくと かえるよ`;   // v0.11 しんかいの すいそう（たんけん係）
       return L.locked || '1つめの すいそうに 6ぴき いると あえるよ';
     case 'snailFull': return L.snailFull || 'かいは 1つの すいそうに 2ひき までだよ。';
     case 'co2Salt': return L.co2Salt || 'かわの すいそうで つかうよ。';

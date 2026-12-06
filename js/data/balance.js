@@ -209,6 +209,10 @@ export const UNLOCK = {
   // v0.6 ぼうけん（ぼうけん係）：これまでに あつめた ハート（heartsTotal）が 300 で ひらく。しらべるのは js/adventure.js
   // （state.unlocks.adventure ＝ その日。いけの すいそう tank_pond の unlock にも つかう）
   adventure: { heartsTotal: 300 },
+  // v0.11 しんかい たんけん係：もっている すいそう（へや＋そうこ・ゆめ こみ）が 6つで しんかい と さかな レースが どうじに ひらく。しらべるのは js/deep.js
+  // （state.unlocks.deep ＝ その日。しんかいの すいそう tank_deep の unlock にも つかう。state.unlocks.race ＝ レース。まえに はしった 人は そのまま）
+  deep: { tanks: 6 },
+  race: { tanks: 6 },
 };
 
 // ---------------- すいそう ----------------
@@ -323,6 +327,24 @@ export const WATERS = {
   salt:  { name: 'うみ', items: ['salt', 'both'] },
   pond:  { name: 'いけ', items: ['fresh', 'both'] },
   dream: { name: 'ゆめ', items: ['fresh', 'both'] },   // v0.8 ゆめ係：ゆめのすいそう（器具・飾りは 入れない。sim.itemFitsWater が はじく）
+  // v0.11 いきもの係：しんかいの すいそう。うみの 水なので うみ・どちらでも の 器具と かざりが つかえる。
+  // くらい 岩・ねっすいの ふきだし口・マリンスノーは かざりでは なく すいそうに いつも ある（js/aquarium/tank.js）
+  deep:  { name: 'しんかい', items: ['salt', 'both'] },
+};
+
+// ---------------- v0.11 おやすみすいそうの 上限（おやすみ・ずかん係。しくみは sim.js の boxAdmit） ----------------
+// エリア（その 子の water。ゆめは 'dream'）ごとに 20ぴき まで。こえる ときは あたらしい 子も ふくめた 21ぴきから
+// 1ぴき えらんで ペットショップの おみせやさんに おねがい する（おれいの コイン）。ずかんの きろくは のこる。
+// コインは Codex・agy と そうだん：どの レア度も おみせの いちばん やすい ねだん より ひくく（★1 40・★2 50・★3 250・★4 500・★5 1200）、
+// つりの えさ 1こ 100 の きたいち（約50）を こえない。キラキラ ×3・おうかん ×1.5（ビッグの ＋10% は わかりにくいので なし）。
+// おみせで うっている しゅるいは ねだんの はんぶん まで（shopCap。かって ゆずる で もうからない。Codex・agy の ゆびてき）。
+// ゆめの 子は 絵に もどす（0コイン。むりょうで かけるので）。とくべつ（課金）の 子は かずに 入れない・えらべない。
+export const BOX = {
+  perWater: 20,
+  sell: { 1: 10, 2: 20, 3: 60, 4: 120, 5: 250 },
+  shinyMul: 3,
+  crownMul: 1.5,
+  shopCap: 0.5,
 };
 
 // ---------------- v0.8 ゆめのすいそう（ゆめ係。しくみは js/dream.js） ----------------
@@ -351,6 +373,8 @@ export const ADVENTURE = {
   places: [
     { id: 'sea', name: 'うみ', mode: 'fishing', bg: 'assets/adventure/bg_sea.jpg', line: 'つりざおで つりを しよう' },
     { id: 'pond', name: 'いけ', mode: 'gasagasa', bg: 'assets/adventure/bg_pond.jpg', line: 'あみで ガサガサ しよう' },
+    // v0.11 しんかい たんけん係：すいそう 6つで ひらく（ハート 300 の ぼうけんが まだでも、ここだけ あそべる）
+    { id: 'deep', name: 'しんかい', mode: 'deep', bg: null, line: 'せんすいかんで もぐろう' },   // 背景は CSS（css/dive.css。Codex の 作画は いきもの係に ゆずる）
   ],
   fishing: {
     obtain: 'fishing',         // fish.js の obtain が これの 生きものが つれる（water: 'salt'）
@@ -389,6 +413,23 @@ export const ADVENTURE = {
   // つりの 演出（ミリびょう）。タイミングで しっぱい しない。「ひく」は おしても おさなくても つれる
   fishingAnim: { cast: 700, wait: [1300, 2000], bite: 1600, reel: 800, rareExtra: 900 },
   gasaAnim: { sweep: 2100, lift: 700, rareExtra: 900 },
+  // v0.11 しんかい たんけん係（しくみは js/deep.js と js/adventure.js、アニメは js/ui/dive.js）。数は Codex と agy に 相談して まんなかを とった
+  deep: {
+    obtain: 'deep',            // fish.js の obtain が これの 生きもの（water: 'deep'。15しゅ・いきもの係）
+    openTanks: 6,              // もっている すいそう（へや＋そうこ・ゆめのすいそうも）が 6つで しんかい と さかな レースが ひらく（v0.9 おせわきと おなじ かぞえ方）
+    tankIncludes: ['air_pump'],   // ひらいた とき プレゼントの しんかいの すいそう（ヒーター なし。2つめ いこうは おみせ tank_deep 1500）
+    price: 3000,               // せんすいかん 1かい（本人）
+    freeFirst: 1,              // さいしょの 1かいだけ むりょう（state.unlocks.deepFree ＝ つかった 日）
+    // レア度ごとの 出やすさ（%）。3000コインは つりの 30かいぶん なので ★1は 出さない（Codex 0/37/35/23/5・agy 0/35/35/22/8）。
+    // ★5 は「なかなか 出ない」（本人）ので 6%。しんかいの 15しゅは ★2〜★5（いきもの係）
+    weights: { 1: 0, 2: 36, 3: 35, 4: 23, 5: 6 },
+    pity: { every: 5, minRarity: 4 },   // ★4いじょうが 4かい つづけて 出なければ 5かいめは ★4いじょう（Codex 5・agy 4。むりょうの 1かいも かぞえる）
+    // さいしょの むりょう 1かいは ★3いじょう かくてい（Codex 72/23/5・agy 55/37/8）。★5 は ふつうと おなじ 6%
+    firstWeights: { 1: 0, 2: 0, 3: 64, 4: 30, 5: 6 },
+  },
+  // せんすいかんの アニメ（ミリびょう）。のりこむ → もぐる → サーチライト（ナレーション）→ まっしろ。タップで とばせる
+  // （Codex 1.0/1.8/3.2/0.6・agy 1.2/2.0/2.8/0.7。読む じかんを サーチライトに よせる）。noSkip：はじめての 1かいは さいしょの すこしだけ とばせない
+  diveAnim: { board: 1100, dive: 1900, search: 3400, white: 900, noSkipFirst: 1500 },   // さがす・まっしろ を すこし ながく（ナレーションを よみきる・ぽわーっと。Codex・agy の 2かいめ）
 };
 
 // ---------------- v0.9 じどう おせわき（おせわき係。しくみは js/autocare.js） ----------------

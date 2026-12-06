@@ -206,8 +206,18 @@ function miniTank(t, b) {
     img.style.animationDelay = -i * 1.7 + 's';
     fishBox.append(d);
   });
+  // v0.11 いきもの係：しんかいの すいそうは へやでは まっくらに ちかい。中の いきもの 1ぴきに 1つ うっすら ひかる 点（ひかる 子は その いろ）＋プランクトンの 点
+  const deepLights = t.water === 'deep' ? el('div', { class: 'rt-deep-lights' }, ...[...t.fish.slice(0, 8), null, null].map((f, i) => {
+    const sp = f && G.data.fishById[f.speciesId];
+    const dot = el('i', { class: sp ? 'on' : 'plank' });
+    dot.style.left = (10 + ((i * 41) % 78)) + '%';
+    dot.style.top = (18 + ((i * 29) % 62)) + '%';
+    dot.style.animationDelay = -i * 1.3 + 's';
+    if (sp?.glow?.color) dot.style.setProperty('--c', sp.glow.color);
+    return dot;
+  })) : '';
   return [
-    el('div', { class: 'glass' }, el('div', { class: 'water' }, el('div', { class: 'sand' }), decor, fishBox, el('div', { class: 'shine' }))),
+    el('div', { class: 'glass' }, el('div', { class: 'water' }, el('div', { class: 'sand' }), decor, fishBox, deepLights, el('div', { class: 'shine' }))),
     el('div', { class: 'tank-rim' }),
   ];
 }

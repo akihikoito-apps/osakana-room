@@ -41,7 +41,7 @@ test('ぼうけんの ロック：かぎ と「ハート ○／300」。バッ�
   assert.match(adv, /bar\.dataset\.n = `ハート \$\{p\.now\}／\$\{p\.need\}`/);
   assert.match(adv, /querySelector\('\.arb-lock'\)\.hidden = open/);
   const line = adv.split('\n').find((l) => l.includes("bd.textContent = badge === 'gasa'"));
-  const words = [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]).filter((w) => !/^(gasa|catch|new)$/.test(w));
+  const words = [...line.matchAll(/'([^']*)'/g)].map((m) => m[1]).filter((w) => !/^(gasa|catch|new|deepFree)$/.test(w));   // v0.11 deepFree：むりょうの せんすいかん
   for (const w of words) assert.doesNotMatch(w, /[A-Za-z]/, w);
   assert.match(css, /#room-menu #btn-adventure \.arb-sub \{ display: none; \}/, 'マスでは バーの 文字で わかる');
 });

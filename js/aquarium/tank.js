@@ -14,7 +14,18 @@ const WATER_COLORS = {
   pond:  { top: new THREE.Color('#cfe8b4'), mid: new THREE.Color('#5f9c74'), deep: new THREE.Color('#2c5a45'), fog: new THREE.Color('#6fa27a'), sand: new THREE.Color('#8a6c4c') },
   // v0.8 ゆめのすいそう（3D係）：うすい むらさき〜みずいろ の やさしい 水・パールの 底（Codex と agy の 色の まんなか）
   dream: { top: new THREE.Color('#ede0ff'), mid: new THREE.Color('#96b8ec'), deep: new THREE.Color('#6680c5'), fog: new THREE.Color('#a2b8ea'), sand: new THREE.Color('#f2e7f6') },
+  // v0.11 しんかい（いきもの係）：うえは うっすら あおく、そこへ いくほど まっくらに ちかい 紺。そこは はいいろの どろ
+  deep:  { top: new THREE.Color('#2c5d92'), mid: new THREE.Color('#0f2a4f'), deep: new THREE.Color('#040b1a'), fog: new THREE.Color('#0b1d3a'), sand: new THREE.Color('#545c6c') },
 };
+/**
+ * v0.11 しんかいの すいそう（いきもの係。Codex・agy と 相談）：
+ * light＝あかるさ（よる・ひる。ほかの 水は 0.3〜1）。caustic＝そこの ひかりの あみ（ほぼ なし）。rays＝うえからの あおい すじの こさの 倍率。
+ * snow＝マリンスノーの しずむ はやさ・こさ。vent＝ねっすいの ふきだし口の あわ（1びょうの かず）。rock＝くらい 岩の いろ。
+ */
+export const DEEP = { light: [0.36, 0.44], caustic: 0.012, rays: 1.5, rayColor: 0x7fb4ff, hemi: [0x86b4ff, 0x0a1426], sun: 0x9cc4ff,
+  snow: { fall: [0.08, 0.2], opacity: 0.6, color: 0xe8f2ff }, vent: { rate: 3, size: [0.05, 0.12] }, rock: ['#2a2f3a', '#323846', '#262a33', '#3a3f4c'] };
+// しんかいの ちいさな ひかる プランクトン（青白い 点が ゆっくり 明滅。加算。ゆめの きらきらと おなじ しくみ）
+const DEEP_SPARKLE = { count: 28, colors: ['#7fe8ff', '#9fb4ff', '#8dffd9'], alpha: [0.08, 0.32], period: [3, 6], size: [0.1, 0.22] };
 // りくちの 色（いけ と ゆめ）。strata＝手前の ガラスごしの 断面（上→下）
 const LAND_PAL = {
   pond: { soil: new THREE.Color('#8a6a45'), wet: new THREE.Color('#5b4631'), g1: new THREE.Color('#78b04f'), g2: new THREE.Color('#a5d061'),
@@ -212,12 +223,12 @@ export class Tank {
     this.time = 0;
     this.caustic = makeCausticTexture();
     this.rayTex = rayTexture();
-    this.uniforms = { uTime: { value: 0 }, uCaustic: { value: this.caustic }, uCausticAmt: { value: 0.35 }, uLight: { value: 1 }, uHalfW: { value: 8 }, uGrain: { value: waterType === 'salt' ? 22 : waterType === 'pond' ? 52 : waterType === 'dream' ? 30 : 38 }, uWaterTop: { value: 99 } };
+    this.uniforms = { uTime: { value: 0 }, uCaustic: { value: this.caustic }, uCausticAmt: { value: 0.35 }, uLight: { value: 1 }, uHalfW: { value: 8 }, uGrain: { value: waterType === 'salt' ? 22 : waterType === 'pond' ? 52 : waterType === 'dream' ? 30 : waterType === 'deep' ? 60 : 38 }, uWaterTop: { value: 99 } };
     this.sandSeed = Math.random() * 100;
 
     // 光
-    this.hemi = this.waterType === 'dream' ? new THREE.HemisphereLight(0xf4ecff, 0x9f8fc0, 1.7) : new THREE.HemisphereLight(0xe6fbff, 0x7a6a48, 1.7);
-    this.sun = new THREE.DirectionalLight(0xffffff, 1.6);
+    this.hemi = this.waterType === 'dream' ? new THREE.HemisphereLight(0xf4ecff, 0x9f8fc0, 1.7) : this.waterType === 'deep' ? new THREE.HemisphereLight(DEEP.hemi[0], DEEP.hemi[1], 1.7) : new THREE.HemisphereLight(0xe6fbff, 0x7a6a48, 1.7);
+    this.sun = new THREE.DirectionalLight(this.waterType === 'deep' ? DEEP.sun : 0xffffff, 1.6);   // v0.11 しんかいは うえから ほのかな あおい ひかり
     this.sun.position.set(2, 10, 6);
     scene.add(this.hemi, this.sun);
     scene.fog = new THREE.Fog(this.colors.fog.clone(), 10, 40);
@@ -305,7 +316,8 @@ export class Tank {
     };
     dimg.onerror = () => {};
     dimg.src = new URL('../../assets/items/dirt_bits.png', import.meta.url).href;
-    if (this.waterType === 'dream') this.makeSparkles();
+    if (this.waterType === 'dream' || this.waterType === 'deep') this.makeSparkles();   // v0.11 しんかいは ひかる プランクトン
+    if (this.waterType === 'deep') this.motePh.forEach((ph) => { ph[4] = DEEP.snow.fall[0] + Math.random() * (DEEP.snow.fall[1] - DEEP.snow.fall[0]); });   // マリンスノーの しずむ はやさ
     this.build(16);
   }
 
@@ -331,7 +343,7 @@ export class Tank {
 
   /** v0.8 ゆめのすいそうの きらきら（パステルの 星が ゆっくり 明滅。加算） */
   makeSparkles() {
-    const S = DREAM_SPARKLE, N = S.count, R = rng(321);
+    const S = this.waterType === 'deep' ? DEEP_SPARKLE : DREAM_SPARKLE, N = S.count, R = rng(321);
     const g = new THREE.BufferGeometry();
     const pos = new Float32Array(N * 3), size = new Float32Array(N), ph = new Float32Array(N), spd = new Float32Array(N), col = new Float32Array(N * 3);
     const cols = S.colors.map((c) => new THREE.Color(c));
@@ -439,6 +451,52 @@ export class Tank {
     this.scene.add(g);
   }
 
+  /**
+   * v0.11 しんかいの すいそう（いきもの係）：いつも ある くらい 岩（奥と 左右）と ねっすいの ふきだし口（奥に 1つ。あわが ゆっくり のぼる）。
+   * まんなかと 手前は いきものが およぐ・あるく ので あける（Codex・agy）。かざりでは ないので おみせ・セーブには 出ない。
+   */
+  buildDeepDeco() {
+    if (this.deepDeco) { this.scene.remove(this.deepDeco); this.deepDeco.traverse((o) => { o.geometry?.dispose(); if (o.material && !o.material.userData.shared) { o.material.map?.dispose(); o.material.dispose(); } }); this.deepDeco = null; }
+    if (this.waterType !== 'deep') return;
+    const g = new THREE.Group(), W = this.W, D = TANK_D, R = rng(1107);
+    const rockMat = (i) => new THREE.MeshLambertMaterial({ color: DEEP.rock[i % DEEP.rock.length], flatShading: true });
+    // 奥の 岩だな（左おく・右おく）と 左右の はしの 岩
+    const rocks = [[-0.4, -2.6, 1.7, 0.75], [-0.27, -2.9, 1.1, 0.9], [0.36, -2.7, 1.5, 0.7], [-0.46, 0.6, 0.9, 0.6], [0.47, 1.2, 0.8, 0.55], [0.08, -3.0, 0.9, 0.5]];
+    rocks.forEach(([fx, z, r, flat], i) => {
+      const m = new THREE.Mesh(this.rockGeometry(1200 + i * 7, r * (0.9 + R() * 0.2), flat), rockMat(i));
+      const x = fx * W;
+      m.position.set(x, this.sandHeight(x, z) + r * 0.08, z);
+      m.rotation.y = R() * 6;
+      g.add(m);
+    });
+    // ねっすいの ふきだし口：くろっぽい えんとつ（すこし ねじれた 円すいを 3だん）＋口の まわりに ほのかな だいだいの ひかり
+    const vx = -0.1 * W, vz = -2.5, base = this.sandHeight(vx, vz);
+    let y = base;
+    [[0.55, 0.42, 0.9], [0.42, 0.3, 0.8], [0.3, 0.2, 0.6]].forEach(([r0, r1, h], i) => {
+      const cg = new THREE.CylinderGeometry(r1, r0, h, 9, 2);
+      const cp = cg.attributes.position;
+      for (let k = 0; k < cp.count; k++) { const a = Math.atan2(cp.getZ(k), cp.getX(k)); const n = 0.85 + vnoise(a * 2 + i, cp.getY(k) * 3 + i) * 0.3; cp.setX(k, cp.getX(k) * n); cp.setZ(k, cp.getZ(k) * n); }
+      cg.computeVertexNormals();
+      const m = new THREE.Mesh(cg, rockMat(i + 1));
+      m.position.set(vx + (i - 1) * 0.06, y + h / 2, vz);
+      g.add(m);
+      y += h * 0.92;
+    });
+    const glowCv = document.createElement('canvas'); glowCv.width = glowCv.height = 64;
+    const gg = glowCv.getContext('2d'), gr = gg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,170,90,0.9)'); gr.addColorStop(0.4, 'rgba(255,120,60,0.25)'); gr.addColorStop(1, 'rgba(255,90,40,0)');
+    gg.fillStyle = gr; gg.fillRect(0, 0, 64, 64);
+    const ventGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(glowCv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, opacity: 0.35 }));
+    ventGlow.position.set(vx, y + 0.05, vz);
+    ventGlow.scale.set(1.1, 0.8, 1);
+    g.add(ventGlow);
+    this.ventGlow = ventGlow;
+    this.emitters.push({ kind: 'vent', x: vx, y: y + 0.1, z: vz, rate: DEEP.vent.rate, spread: 0.18, size: DEEP.vent.size, acc: 0 });
+    this.deepDeco = g;
+    this.scene.add(g);
+    void D;
+  }
+
   /** 砂と石・ライブロックの上の高さ（貝・はりつく魚用）。 */
   groundHeight(x, z) {
     let y = this.sandHeight(x, z);
@@ -535,12 +593,13 @@ export class Tank {
           float a = texture2D(uCaustic, p + vec2(uTime*0.03, uTime*0.02)).r;
           float b = texture2D(uCaustic, p*0.7 + vec2(-uTime*0.025, uTime*0.03)).r;
           float s = a * 0.6 + b * 0.6;
-          vec3 c = mix(uTop * 0.82, vec3(0.95, 1.0, 1.0), smoothstep(0.15, 1.1, s) * 0.45);
+          vec3 c = mix(uTop * 0.82, vec3(0.95, 1.0, 1.0), smoothstep(0.15, 1.1, s) * ${this.waterType === 'deep' ? '0.07' : '0.45'});
           gl_FragColor = vec4(c * (0.5 + 0.5 * uLight), 0.9);
           #include <colorspace_fragment>
         }`,
       transparent: true, side: THREE.DoubleSide, depthWrite: false,
     });
+    // v0.11 しんかいの 水面は うっすら（上の シェーダーで 光の あみを 0.07 に）
     const wW = this.waterMaxX + W / 2 + (this.land ? 0.4 : 0), wC = -W / 2 + wW / 2;   // v0.6 いけ：水の ある はば
     const surf = new THREE.Mesh(new THREE.PlaneGeometry(wW, D), surfMat);
     surf.rotation.x = Math.PI / 2;
@@ -550,9 +609,9 @@ export class Tank {
     this.surf = surf;
 
     // 水面より上（ふたの裏）
-    const lid = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: this.waterType === 'dream' ? 0x8d88b5 : 0x3d4c55, fog: false }));
+    const lid = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshBasicMaterial({ color: this.waterType === 'dream' ? 0x8d88b5 : this.waterType === 'deep' ? 0x0a1220 : 0x3d4c55, fog: false }));
     lid.rotation.x = Math.PI / 2; lid.position.y = H - 0.01;
-    const air = new THREE.Mesh(new THREE.PlaneGeometry(W, H - this.waterTop), new THREE.MeshBasicMaterial({ color: this.waterType === 'dream' ? 0xeee6ff : 0xcfe9ee, fog: false }));
+    const air = new THREE.Mesh(new THREE.PlaneGeometry(W, H - this.waterTop), new THREE.MeshBasicMaterial({ color: this.waterType === 'dream' ? 0xeee6ff : this.waterType === 'deep' ? 0x1a2b44 : 0xcfe9ee, fog: false }));
     air.position.set(0, (H + this.waterTop) / 2, -D / 2 + 0.01);
     this.group.add(lid, air);
     this.air = air;
@@ -562,7 +621,7 @@ export class Tank {
     const rr = rng(11);
     for (let i = 0; i < 6; i++) {
       const w = 1.0 + rr() * 2.2;
-      const m = new THREE.MeshBasicMaterial({ map: this.rayTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.1, color: this.waterType === 'dream' ? 0xfff2fb : 0xeafff8 });
+      const m = new THREE.MeshBasicMaterial({ map: this.rayTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.1, color: this.waterType === 'dream' ? 0xfff2fb : this.waterType === 'deep' ? DEEP.rayColor : 0xeafff8 });
       const ray = new THREE.Mesh(new THREE.PlaneGeometry(w, this.waterTop - 0.6), m);
       ray.position.set(wC + (rr() - 0.5) * wW * 0.9, (this.waterTop + 0.6) / 2, -D / 2 + 0.6 + rr() * (D - 1.8));
       ray.rotation.z = -0.12 + rr() * 0.08;
@@ -781,6 +840,7 @@ export class Tank {
     this.decorGroup.position.x = dOff;
     this.decorGroup.updateMatrixWorld(true);
     this.buildLandDeco();
+    this.buildDeepDeco();   // v0.11 しんかい：くらい 岩・ねっすいの ふきだし口（emitters を リセットした あと）
     // 休む場所（石・水草・流木の手前、底から少し上）
     const spots = [];
     for (const o of restFrom) {
@@ -1830,6 +1890,8 @@ export class Tank {
     let light = clamp(this.water.light * (this.hasLightDecor ? 1.12 : 1), 0, 1.15);
     // v0.8 ゆめのすいそうは 器具（ライト）が ないので、ひるは いつも あかるく、よるも DREAM_NIGHT_MIN まで（Codex）。ui は ひる 0.6・よる 0.3 くらいを わたす
     if (this.waterType === 'dream') light = DREAM_NIGHT_MIN + (1 - DREAM_NIGHT_MIN) * clamp((this.water.light - 0.3) / 0.3, 0, 1);
+    // v0.11 しんかい：ひるも よるも くらい（ライトを いれても すこし だけ）。いきものは fishModel の uSelf で 見える
+    if (this.waterType === 'deep') light = DEEP.light[0] + (DEEP.light[1] - DEEP.light[0]) * clamp((this.water.light - 0.3) / 0.3, 0, 1) + (this.hasLightDecor ? 0.04 : 0);
     const lf = 0.2 + 0.8 * light;
     if (this.water.bubbles === true) this._ensureAutoStone();
     else if (this.autoStone) { this.decorGroup.remove(this.autoStone); this.autoStone = null; this.emitters = this.emitters.filter((e) => e.kind !== 'air' || this.decorIds.some((d) => d === 'air_pump' || d === 'air')); }
@@ -1844,10 +1906,11 @@ export class Tank {
     }
     if (this.murk) this.murk.material.opacity = dirt * 0.42;
     this.uniforms.uLight.value = lf;
-    this.uniforms.uCausticAmt.value = 0.36 * light * (1 - dirt * 0.75) * (this.waterType === 'dream' ? 0.7 : 1);   // v0.8 ゆめの パールの 底は まぶしく なりすぎない（Codex：3わり ひかえめ）
+    this.uniforms.uCausticAmt.value = this.waterType === 'deep' ? DEEP.caustic : 0.36 * light * (1 - dirt * 0.75) * (this.waterType === 'dream' ? 0.7 : 1);   // v0.8 ゆめの パールの 底は まぶしく なりすぎない（Codex：3わり ひかえめ）
     this.motes.material.uniforms.uOpacity.value = 0.25 + dirt * 0.9;
-    this.motes.material.uniforms.uColor.value.set(this.waterType === 'dream' ? 0xfff4ff : 0xf4fff4).lerp(new THREE.Color('#c9e28a'), dirt);
-    if (this.rays) for (const r of this.rays) r.userData.amt = light * (1 - dirt * 0.8);
+    this.motes.material.uniforms.uColor.value.set(this.waterType === 'dream' ? 0xfff4ff : this.waterType === 'deep' ? DEEP.snow.color : 0xf4fff4).lerp(new THREE.Color('#c9e28a'), dirt);
+    if (this.waterType === 'deep') this.motes.material.uniforms.uOpacity.value = DEEP.snow.opacity + dirt * 0.5;   // v0.11 マリンスノー
+    if (this.rays) for (const r of this.rays) r.userData.amt = light * (1 - dirt * 0.8) * (this.waterType === 'deep' ? DEEP.rays : 1);
   }
 
   /** 霧の距離はカメラとの距離で決める。 */
@@ -1983,7 +2046,9 @@ export class Tank {
       const ph = this.motePh[i];
       mp.setY(i, mp.getY(i) + Math.sin(this.time * 0.3 + ph[3]) * 0.002);
       mp.setX(i, mp.getX(i) + Math.cos(this.time * 0.2 + ph[3]) * 0.002);
+      if (ph[4]) { let y = mp.getY(i) - ph[4] * dt; if (y < 0.9) y = this.waterTop - 0.3; mp.setY(i, y); }   // v0.11 しんかい：マリンスノーが ゆっくり しずむ
     }
+    if (this.ventGlow) this.ventGlow.material.opacity = 0.3 + Math.sin(this.time * 0.9) * 0.06 + Math.sin(this.time * 2.3) * 0.03;
     mp.needsUpdate = true;
     // v0.7 みずかえ中：下がった 水面より 上の つぶは 見せない（空気の ところに うかない）
     if (this.level !== undefined || this.moteClip) {
@@ -2008,6 +2073,7 @@ export class Tank {
         bb.vy = 1.4 + bb.s * 4 + Math.random() * 0.6; bb.ph = Math.random() * 6; bb.kind = e.kind;
         if (e.kind === 'filter') { bb.vx = -0.8 - Math.random() * 0.6; bb.vy = 0.1; } else bb.vx = 0;
         if (e.kind === 'co2') bb.vy = 0.8 + Math.random() * 0.3;
+        if (e.kind === 'vent') bb.vy = 0.55 + Math.random() * 0.35;   // v0.11 ねっすいの あわは ゆっくり
         bb.maxY = e.maxY ?? this.waterTop - 0.05; bb.cx = e.x; bb.inTube = e.kind === 'skimmer' || !!e.tube; bb.tubeR = e.tubeR ?? 0.25; bb.tubeTop = e.tubeTop ?? Infinity;
       }
     }
@@ -2046,6 +2112,7 @@ export class Tank {
     for (const r of this.ripples) kill(r.m);
     if (this.landDeco) { kill(this.landDeco); this.scene.remove(this.landDeco); this.landDeco = null; }   // v0.8 いけ・ゆめの りくちの 草と 石
     if (this.sparkles) { kill(this.sparkles); this.sparkleTex.dispose(); this.scene.remove(this.sparkles); }
+    if (this.deepDeco) { kill(this.deepDeco); this.scene.remove(this.deepDeco); this.deepDeco = null; }   // v0.11 しんかいの 岩・ふきだし口
     this.caustic.dispose(); this.rayTex.dispose(); this.bubbleTex.dispose(); this.rippleTex.dispose(); this.moteTex.dispose();
     this.scene.remove(this.group, this.decorGroup, this.bubblePoints, this.motes, this.foodMesh, this.vitMesh, this.hemi, this.sun);
   }

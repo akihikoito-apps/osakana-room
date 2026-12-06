@@ -54,10 +54,19 @@ const SNAIL_GLASS_MAX = 1.6;   // 貝がガラスを上る高さの上限（底�
 export function fishLength(spec, stage) {
   const s = clamp(stage | 0, 0, 2);
   const salt = spec.water === 'salt' && spec.kind === 'fish' ? SALT_SCALE : 1;   // v0.4：うみの さかなは すこし おおきく
+  if (spec.water === 'deep' && Array.isArray(spec.sizeCm) && spec.sizeCm[s]) return deepLength(spec.sizeCm[s]);   // v0.11 しんかい
   if (Array.isArray(spec.sizeCm) && spec.sizeCm[s]) return clamp((0.55 + spec.sizeCm[s] * 0.2) * salt, 0.8, 3.4 * salt);
   const base = spec.kind === 'shrimp' ? 1.5 : spec.kind === 'snail' ? 0.95 : ({ goldfish: 2.0, angelfish: 1.55, betta: 1.55, corydoras: 1.4, albino_corydoras: 1.4, blue_tang: 1.9, yellow_tang: 1.7, mandarin: 1.3, otocinclus: 1.1 })[spec.id] || 1.45;
   return base * salt * [0.62, 0.82, 1.0][s];
 }
+
+/**
+ * v0.11 しんかい（いきもの係）：ほんとうの おおきさ（数cm〜数m）を 水槽の 中の 長さへ。3じょうこん で ちぢめて
+ * 小さな 子は 見える くらい、ダイオウイカ・リュウグウノツカイ・タカアシガニ などは はっきり おおきく（ほかの 水の 上限 3.4 より 上まで）。
+ * 15cm→1.36・40cm→1.88・150cm→2.9・500cm→4.35・600cm→4.6
+ */
+export const DEEP_LEN = { k: 0.55, min: 1.0, max: 4.8 };
+export function deepLength(cm) { return clamp(DEEP_LEN.k * Math.cbrt(Math.max(0.1, cm)), DEEP_LEN.min, DEEP_LEN.max); }
 
 export class FishAgent {
   constructor(info, spec, bounds) {
@@ -71,6 +80,11 @@ export class FishAgent {
     // v0.8 ゆめの いきもの：flat＝ひらたい いた（オリジナル）。hy・hpitch＝カエルの ぴょん（描画だけの 上乗せ）
     this.flat = !!spec.dream?.flat;
     this.hopper = !!spec.swim?.hop;
+    // v0.11 しんかい（エビの なかまの 歩き方）：'crawl' ゆっくり はう／'walk' はねずに あるく／'float' そこの すこし うえで ふわふわ（メンダコ）
+    this.gait = this.isShrimp && ['crawl', 'walk', 'float'].includes(spec.swim?.gait) ? spec.swim.gait : null;
+    this.gaitPh = Math.random() * TAU;
+    // v0.11 からだの くねりの つよさ（swim.wiggle。ながい サメ・イカは ひかえめ）
+    this.wiggle = Number.isFinite(spec.swim?.wiggle) ? clamp(spec.swim.wiggle, 0.2, 1.5) : 1;
     this.hy = 0; this.hpitch = 0; this.hopPh = 0; this.hopRest = 0;
     // v0.10 カエル・カメの 泳ぎ：limb＝足の しゅるい、strokePh＝位相、limbAmp＝うごきの つよさ（りく・底では 0）、
     // limbA・limbB＝シェーダーへ（カエル：足の のび・0／カメ：前あしの cos・sin）。sbob・spitch・stretch＝描画だけの 上乗せ（ぴょん・リアクションとは べつ）
@@ -148,7 +162,7 @@ export class FishAgent {
   get weak() { return this.health < 35; }
   get bodyH() { return this.len * this.heightRatio; }
   /** v0.8 ひらたい いたは 中心が 原点なので、そこを あるく ときは 体の 半分 もちあげる（立体は 体が 砂に すこし しずんで 見えて よい） */
-  get footLift() { return this.flat ? this.bodyH * 0.45 : 0; }
+  get footLift() { return this.flat || this.gait === 'crawl' || this.gait === 'walk' ? this.bodyH * 0.45 : 0; }   // v0.11 しんかいの おおきな あるく 子は あしの さきが そこに つく（すなに めりこまない）
 
   yRange(b, x = this.pos?.x ?? 0, z = this.pos?.z ?? 0) {
     const lo = b.sandY(x, z) + Math.max(0.35, this.bodyH * 0.7);
@@ -346,7 +360,7 @@ export class FishAgent {
     // くねり
     const freq = 2.2 + this.speed * 3.2 + (this.burst > 0 ? 2.5 : 0);
     this.wave += freq * dt * ampScale * (r && r.type === 'happy' ? 2 : 1);
-    const ampT = this.limb ? STROKE[this.limb].amp : Math.max(0.03, (0.035 + Math.min(0.06, this.speed * 0.035)) * (this.weak ? 0.85 : 1) * ampScale);   // 休んでいてもひれは動かす（足で 泳ぐ 子は 体を くねらせない）
+    const ampT = this.limb ? STROKE[this.limb].amp : Math.max(0.03, (0.035 + Math.min(0.06, this.speed * 0.035)) * (this.weak ? 0.85 : 1) * ampScale * this.wiggle);   // 休んでいてもひれは動かす（足で 泳ぐ 子は 体を くねらせない）
     this.amp += (ampT - this.amp) * Math.min(1, dt * 3);
 
     this.checkEat(ctx, dt);
@@ -536,7 +550,7 @@ export class FishAgent {
     if (this.food && !this.food.landed) {
       const f = this.food, up = f.pos.y - b.sandY(f.pos.x, f.pos.z);
       const hd = Math.hypot(f.pos.x - this.pos.x, f.pos.z - this.pos.z);
-      if (hd < 0.9 && up < 3.4) {
+      if (hd < 0.9 && up < (this.gait ? (this.gait === 'float' ? 2.2 : 0) : 3.4)) {   // v0.11 はわない 子は まつ（メンダコは ふわっと のぼる）
         this.hop = { t: 0, dur: 0.6, x0: this.pos.x, z0: this.pos.z, x1: f.pos.x, z1: f.pos.z, h: clamp(up - 0.6, 0.4, 2.6) };
         return;
       }
@@ -545,7 +559,7 @@ export class FishAgent {
       this.pauseT -= dt;
       this.speed = 0;
       this.pitch = Math.sin(ctx.time * 5 + this.wave) * 0.04; // つまつま
-      if (this.pauseT <= 0 && Math.random() < (this.weak ? 0.02 : 0.25)) this.startHop(b);
+      if (this.pauseT <= 0 && !this.gait && Math.random() < (this.weak ? 0.02 : 0.25)) this.startHop(b);
     } else {
       const dx = tgt.x - this.pos.x, dz = tgt.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
@@ -571,9 +585,40 @@ export class FishAgent {
     this.pos.y = b.sandY(this.pos.x, this.pos.z) + this.len * 0.02 + this.footLift;
     this.amp = 0.012;
     this.wave += dt * (2 + this.speed * 8);
+    if (this.gait) this.gaitStep(dt, ctx);
     this.clampToTank(b, true);
     this.checkEat(ctx, dt);
     void sandY;
+  }
+
+  /**
+   * v0.11 しんかいの エビの なかま（gait）：はねない かわりの うごき。描画の 上乗せ（sbob・spitch）だけ つかう。
+   * crawl：からだを ゆっくり のびちぢみ（ナマコ・グソクムシ）。walk：あるく リズムで 上下に こきざみ（タカアシガニ）。
+   * float：そこから 0.5〜0.9 うかんで、ひれの はばたきで ふわふわ 上下（メンダコ）。
+   */
+  gaitStep(dt, ctx) {
+    const mv = Math.min(1, this.speed / 0.3);
+    if (this.gait === 'float') {
+      this.gaitPh += dt * (1.6 + mv * 1.2);
+      const h = this.len * this.heightRatio;
+      this.sbob = 0.35 + h * 0.6 + Math.sin(this.gaitPh) * 0.12;
+      this.spitch = Math.sin(this.gaitPh + 1.2) * 0.06;
+      this.stretch = Math.max(0, Math.sin(this.gaitPh)) * 0.05;   // はばたく ときに すこし ひらたく
+      this.amp = 0.02;
+      return;
+    }
+    if (this.gait === 'walk') {
+      this.gaitPh += dt * (3 + mv * 7);
+      this.sbob = Math.abs(Math.sin(this.gaitPh)) * 0.035 * mv;
+      this.spitch = Math.sin(this.gaitPh * 2) * 0.02 * mv;
+      this.stretch = 0;
+      return;
+    }
+    this.gaitPh += dt * (1.2 + mv * 2.5);   // crawl
+    this.sbob = 0;
+    this.spitch = 0;
+    this.stretch = Math.sin(this.gaitPh) * 0.035 * (0.3 + 0.7 * mv);
+    void ctx;
   }
 
   startHop(b, big = false) {

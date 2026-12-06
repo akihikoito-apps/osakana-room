@@ -17,6 +17,7 @@ const DEF = {
   places: [
     { id: 'sea', name: 'うみ', mode: 'fishing', bg: 'assets/adventure/bg_sea.jpg' },
     { id: 'pond', name: 'いけ', mode: 'gasagasa', bg: 'assets/adventure/bg_pond.jpg' },
+    { id: 'deep', name: 'しんかい', mode: 'deep', bg: null },   // v0.11（背景は CSS）
   ],
   fishing: {
     obtain: 'fishing', rod: 'fishing_rod', bait: 'bait', firstBait: 3, baitPrice: 100, buyPacks: [1, 5], baitMax: 30, weights: { 1: 46, 2: 28, 3: 16, 4: 7, 5: 3 }, pity: { every: 10, minRarity: 4 },
@@ -26,6 +27,9 @@ const DEF = {
   gasagasa: { obtain: 'gasagasa', net: 'gasa_net', perDay: 1, weights: { 1: 36, 2: 28, 3: 21, 4: 10, 5: 5 }, pity: { every: 7, minRarity: 4 } },
   fishingAnim: { cast: 700, wait: [1300, 2000], bite: 1600, reel: 800, rareExtra: 900 },
   gasaAnim: { sweep: 2100, lift: 700, rareExtra: 900 },
+  // v0.11 しんかい たんけん係（くわしい 数は balance.js ADVENTURE.deep・diveAnim）
+  deep: { obtain: 'deep', openTanks: 6, price: 3000, freeFirst: 1, weights: { 1: 0, 2: 36, 3: 35, 4: 23, 5: 6 }, pity: { every: 5, minRarity: 4 }, firstWeights: { 1: 0, 2: 0, 3: 64, 4: 30, 5: 6 } },
+  diveAnim: { board: 1100, dive: 1900, search: 3400, white: 900, noSkipFirst: 1500 },
 };
 
 let RAW = null;     // balance.js の ADVENTURE（setBalance で 入れる。無ければ DEF）
@@ -58,8 +62,8 @@ export function norm(state) {
     premiumGift: !!a.premiumGift,                             // v0.10 キラキラ えさの おためし 1こ を もらった
     gasaDay: Number.isFinite(a.gasaDay) ? a.gasaDay : 0,      // さいごに ガサガサした ゲームの 日
     gasaToday: Number.isFinite(a.gasaToday) ? a.gasaToday : 0,
-    pity: { fishing: 0, gasagasa: 0, ...(a.pity && typeof a.pity === 'object' ? a.pity : {}) },   // ★4いじょうが 出ていない かいすう
-    caught: { fishing: 0, gasagasa: 0, ...(a.caught && typeof a.caught === 'object' ? a.caught : {}) },
+    pity: { fishing: 0, gasagasa: 0, deep: 0, ...(a.pity && typeof a.pity === 'object' ? a.pity : {}) },   // ★4いじょうが 出ていない かいすう
+    caught: { fishing: 0, gasagasa: 0, deep: 0, ...(a.caught && typeof a.caught === 'object' ? a.caught : {}) },
     catch: a.catch && typeof a.catch === 'object' && a.catch.fish && typeof a.catch.fish.speciesId === 'string' ? a.catch : null,   // まだ 入れていない 子
     seen: !!a.seen,                                           // ひらいてから ぼうけん画面を 見た（へやの ボタンの キラキラ）
     useBait: a.useBait === 'premium' ? 'premium' : 'normal',  // v0.10 さいごに えらんだ えさ（'normal'｜'premium'）。古い セーブは ふつう
@@ -369,9 +373,11 @@ export function catchTargets(state) {
 }
 /**
  * まっている 子を 入れる。to＝すいそうの id か 'box'（おやすみすいそう）。
- * 入れられない すいそうを えらんだら おやすみすいそうへ。{ ok, where: 'tank'|'box', tank, fish, events }
+ * 入れられない すいそうを えらんだら おやすみすいそうへ。{ ok, where: 'tank'|'box'|'shop', tank, fish, sold, events }
+ * v0.11 おやすみ係：おやすみが その エリアで いっぱいなら { ok:false, reason:'boxFull', water, count, max }（catch は のこる）。
+ * opts.sellUid（G.boxSellAsk で えらんだ 子）を わたすと 1ぴき ペットショップへ → 入れる（あたらしい 子なら where 'shop'）。
  */
-export function placeCatch(state, to = 'box') {
+export function placeCatch(state, to = 'box', { sellUid = null } = {}) {
   norm(state);
   const c = state.adventure.catch;
   if (!c) return { ok: false, reason: 'none' };
@@ -379,18 +385,61 @@ export function placeCatch(state, to = 'box') {
   const t = to !== 'box' ? state.tanks.find((x) => x.id === to) : null;
   const events = [];
   let where = 'box';
+  let sold = null;
   if (t && canPut(state, t, f.speciesId).ok) {
     t.fish.push(f);
     where = 'tank';
     if (sim.fixThermo?.(t)) events.push({ type: 'thermoReset', tankId: t.id });
   } else {
-    f.boxedAt = state.clock.min;
-    (state.box ||= []).push(f);
+    const r = sim.boxAdmit(state, f, { sellUid });
+    if (!r.ok) return r;
+    where = r.where;
+    sold = r.sold;
   }
   state.adventure.catch = null;
   sim.checkUnlock(state, events);
   sim.checkMissions(state, events);
-  return { ok: true, where, tank: where === 'tank' ? t : null, fish: f, events };
+  return { ok: true, where, tank: where === 'tank' ? t : null, fish: f, sold, events };
+}
+
+// ---------------- v0.11 しんかい（せんすいかん） ----------------
+// ひらく・プレゼント・レースの ひらき方は js/deep.js（sim.deep）。ここは 1かい もぐる しくみ だけ。
+// 1かい ADVENTURE.deep.price（3000）コイン。さいしょの freeFirst（1）かいは むりょう（★3いじょう かくてい＝firstWeights）。
+// むりょうを つかった しるし：state.unlocks.deepFree ＝ つかった ゲームの 日。
+// 手に入れた 子は つり・ガサガサと おなじ（state.adventure.catch → 画面で placeCatch。おやすみが いっぱいの ときは おやすみ係の しくみ）。
+/** しんかいが ひらいて いるか（すいそう 6つ。ハート 300 の ぼうけんとは べつ） */
+export const deepOpen = (state) => !!state.unlocks?.deep;
+/** ぼうけん画面に 入れるか（うみ・いけ か しんかい の どちらかが ひらいて いる） */
+export const canEnter = (state) => isOpen(state) || deepOpen(state);
+/** むりょうの のこり かいすう */
+export function deepFreeLeft(state) {
+  const n = rules().deep?.freeFirst ?? 1;
+  return state.unlocks?.deepFree ? 0 : Math.max(0, n);
+}
+/** つぎの 1かいの ねだん（むりょうなら 0） */
+export const diveCost = (state) => (deepFreeLeft(state) > 0 ? 0 : (rules().deep?.price ?? 3000));
+/** もぐれるか。{ ok, price, free, reason: 'closed'|'pending'|'none'|'coins', need } */
+export function canDive(state) {
+  norm(state);
+  const price = diveCost(state);
+  const free = price === 0;
+  if (!deepOpen(state)) return { ok: false, reason: 'closed', price, free };
+  if (state.adventure.catch) return { ok: false, reason: 'pending', price, free };
+  if (!pool('deep').length) return { ok: false, reason: 'none', price, free };
+  if ((state.coins || 0) < price) return { ok: false, reason: 'coins', price, free, need: price - (state.coins || 0) };
+  return { ok: true, price, free };
+}
+/** もぐる（コインを はらう か むりょうを つかう）→ 1ぴき。けっかは すぐ きまり、画面は アニメの あとで 見せる */
+export function dive(state, rnd = Math.random) {
+  const c = canDive(state);
+  if (!c.ok) return c;
+  const D0 = rules().deep || {};
+  if (c.free) state.unlocks = { ...state.unlocks, deepFree: state.daily?.day || today(state) };
+  else state.coins -= c.price;
+  inc(state, 'deepDive');
+  const r = takeCatch(state, 'deep', rnd, c.free && D0.firstWeights ? { weights: D0.firstWeights } : {});
+  if (r.ok) { r.price = c.price; r.free = c.free; }
+  return r;
 }
 
 // ---------------- 画面の ための まとめ ----------------
@@ -398,10 +447,11 @@ export function placeCatch(state, to = 'box') {
 export const places = () => rules().places || [];
 /** へやの ぼうけんボタンに 出す しるし：'new'（まだ 見ていない）| 'gasa'（きょうの ガサガサが まだ）| 'catch'（まっている 子）| null */
 export function badge(state) {
-  if (!isOpen(state)) return null;
+  if (!canEnter(state)) return null;
   norm(state);
   if (state.adventure.catch) return 'catch';
   if (!state.adventure.seen) return 'new';
+  if (deepOpen(state) && deepFreeLeft(state) > 0) return 'deepFree';   // v0.11 むりょうの せんすいかんが まだ
   if (canGasa(state).ok) return 'gasa';
   return null;
 }

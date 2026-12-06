@@ -30,14 +30,36 @@ export function init(g) {
   G.addScreen('race', { show, hide }, { sheet: false });
   // へやの ボタン（v0.10.3 メニュー係：「メニュー」の なか。わくが なければ まえの とおり ぼうけんの 上）
   const b = el('button', { id: 'btn-race', 'aria-label': 'レース' },
-    el('span', { class: 'rb-ic', text: '🏁' }), el('span', { class: 'rb-lb', text: 'レース' }));
-  b.addEventListener('click', () => G.go('race'));
+    // かぎは ぼうけんと おなじ ばしょ（えの みぎした）
+    el('span', { class: 'rb-ic' }, '🏁', el('span', { class: 'rb-lock', text: '🔒', hidden: true })),
+    el('span', { class: 'rb-lb', text: 'レース' }), el('span', { class: 'rb-need' }));
+  // v0.11 しんかい たんけん係：レースは すいそう 6つで ひらく（しんかいと どうじ。js/deep.js）。まえに はしった 人は そのまま。
+  // まだの ときは かぎ＋「すいそう ○／6」（ぼうけんの「ハート ○／300」と おなじ 形。Codex・agy）。おすと あんない
+  b.addEventListener('click', () => {
+    if (!raceOpen()) {
+      const p = G.sim.deep?.progress(G.state) || { now: 0, need: 6 };
+      toast(`すいそうが ${p.need}つに なると あそべるよ（いま ${p.now}つ。そうこの すいそうも かぞえるよ）`);
+      b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+      return;
+    }
+    G.go('race');
+  });
   const slot = $('#room-nav [data-for="race"]');
   if (slot) slot.replaceWith(b); else $('#scr-room').append(b);
-  const nav = () => { b.hidden = !G.state.tutorial.done; };
+  const nav = () => {
+    b.hidden = !G.state.tutorial.done;
+    const open = raceOpen();
+    b.classList.toggle('locked', !open);
+    b.querySelector('.rb-lock').hidden = open;
+    const p = G.sim.deep?.progress(G.state) || { now: 0, need: 6 };
+    b.querySelector('.rb-need').textContent = open ? '' : `すいそう ${p.now}／${p.need}`;
+    b.setAttribute('aria-label', open ? 'レース' : `レース（すいそう ${p.now}／${p.need}）`);
+  };
   nav();
   G.on('screen', nav);
   G.on('tutorialDone', nav);
+  G.on('changed', nav);
+  G.on('roomMenu', nav);
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
   window.addEventListener('blur', resetInput);
@@ -46,6 +68,8 @@ export function init(g) {
 }
 
 const api = () => G.sim.race;
+/** v0.11：レースで あそべるか（すいそう 6つで ひらいた・まえに はしった ことが ある）。sim.deep が なければ いつでも */
+const raceOpen = () => (G.sim.deep ? G.sim.deep.raceOpen(G.state) : true);
 const reward = () => G.sim.raceReward;
 
 function show(g, opts = {}) {

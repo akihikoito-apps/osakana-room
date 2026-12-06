@@ -21,7 +21,9 @@ const fmt = (n) => String(Math.max(0, Math.floor(n || 0)));
 export function playerStats(g = G) {
   const s = g.state, sim = g.sim;
   const all = sim.allCreatures(s);
-  const dexAll = g.data.FISH.filter((f) => f.price != null).length;
+  // v0.11 ずかん係：ずかんと おなじ かぞえ方（ゆめ用 いがい ぜんぶ。つり・ガサガサ・とくべつ・しんかい も）
+  const dexIds = new Set((sim.dexList ? sim.dexList() : g.data.FISH.filter((f) => f.price != null)).filter((f) => f.obtain !== 'premium' || s.dex?.[f.id]).map((f) => f.id));
+  const dexAll = dexIds.size;
   return {
     heartsTotal: s.heartsTotal || 0,
     hearts: s.hearts || 0,
@@ -30,7 +32,7 @@ export function playerStats(g = G) {
     creatures: all.length,
     inBox: (s.box || []).length,
     big: all.filter((f) => f.stage === 2).length,
-    dex: Object.keys(s.dex || {}).filter((id) => g.data.fishById[id]?.price != null).length,
+    dex: Object.keys(s.dex || {}).filter((id) => dexIds.has(id)).length,
     dexAll,
     quizBest: s.stats.quizBest,
     quizN: sim.quizRule().questions ?? 5,

@@ -270,6 +270,16 @@ export const ITEMS = [
     icon: 'assets/items/tank_pond.png',
     desc: 'いけで つかまえた いきものの すいそう。ブクブクが ついているよ。かわの かざりや どうぐが つかえるよ。',
   },
+  // v0.11 しんかい たんけん係：しんかいの すいそう。すいそうが 6つで しんかいが ひらいた とき 1つ プレゼント（js/deep.js）、
+  // 2つめ からは おみせで かえる（1500：うみ 1000 より すこし たかい。たんけんが 3000 と おもいので おさえる。Codex・agy とも 1500）。
+  // ヒーターは つけない（しんかいの いきものは つめたい みずが すき。へやの 20ど で くらす。いきもの係）
+  {
+    id: 'tank_deep', name: 'しんかいの すいそう', type: 'tank', price: 1500, water: 'deep', inTank: false, max: 5, unlock: 'deep',
+    includes: ['air_pump'],
+    effect: {},
+    icon: 'assets/items/tank_deep.png',
+    desc: 'しんかいで みつけた いきものの すいそう。くらい みずの なかで ひかる いきものも いるよ。ブクブクが ついているよ。',
+  },
   // 道具（おみせには ならばない。price: null。type 'adventure' は おみせ・すいそうの ボタンに 出ない）
   {
     id: 'fishing_rod', name: 'つりざお', type: 'adventure', price: null, water: 'both', inTank: false, max: 1,

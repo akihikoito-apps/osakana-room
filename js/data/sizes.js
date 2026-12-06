@@ -23,6 +23,14 @@ export const SIZE = {
 // 種ごとの 上書き：{ mean: ビッグの 平均cm, cv }
 export const SIZE_OVERRIDE = {
   medaka: { mean: 4.5 },     // ユーザーの 例（3〜6cm・平均 4.5）
+  // v0.11 いきもの係：しんかい。おおきな いきものほど ばらつきを おおきく（でんせつの おおもの きろくを ねらえる）
+  ryuuguu_no_tsukai: { cv: 0.16 },   // ながさ 500cm へいきん・±3σ で 260〜740cm
+  daiou_ika: { cv: 0.15 },
+  takaashigani: { cv: 0.14 },
+  mitsukurizame: { cv: 0.13 },
+  shiirakansu: { cv: 0.12 },
+  daiou_gusokumushi: { cv: 0.12 },
+  senju_namako: { cv: 0.08 },
 };
 
 // えいよう（魚ごと 0〜100）。ビッグに なるまでの 時間平均が そだちボーナスに なる
@@ -56,7 +64,7 @@ export const FOOD_ORDER = ['food_flake', 'food_bloodworm', 'food_brine', 'food_v
 // フレーク・しずむ えさ は fish.js の food を そのまま つかう。
 export function defaultFoodPref(foodId, sp) {
   const kind = sp.kind || 'fish';
-  const salt = sp.water === 'salt';
+  const salt = sp.water === 'salt' || sp.water === 'deep';   // v0.11 しんかいも うみの みず
   const big = (sp.sizeCm && sp.sizeCm[2]) || 4;
   switch (foodId) {
     case 'food_bloodworm':   // あかむし：かわ・いけの さかな だいすき。うみの さかな・エビは たべる。かいは たべない
@@ -102,4 +110,19 @@ export const FOOD_PREF_OVERRIDE = {
   white_socks: { food_krill: 'love', food_veggie: 'ok' },
   red_bee_shrimp: { food_krill: 'no' },
   minami_shrimp: { food_krill: 'no' },
+  // v0.11 しんかい（いきもの係）
+  hourai_eso: { food_krill: 'love', food_veggie: 'no' },
+  daiou_gusokumushi: { food_krill: 'love', food_veggie: 'ok' },
+  daiou_ika: { food_krill: 'love', food_veggie: 'no', food_bloodworm: 'ok' },
+  mendako: { food_krill: 'love', food_veggie: 'no' },
+  demenigisu: { food_brine: 'love', food_veggie: 'no' },
+  ryuuguu_no_tsukai: { food_krill: 'love', food_brine: 'love', food_veggie: 'no' },
+  takaashigani: { food_krill: 'love', food_veggie: 'ok' },
+  chouchin_ankou: { food_krill: 'love', food_veggie: 'no' },
+  mitsukurizame: { food_krill: 'love', food_veggie: 'no' },
+  senju_namako: { food_veggie: 'love', food_krill: 'no', food_bloodworm: 'no', food_brine: 'ok' },
+  rabuka: { food_krill: 'love', food_veggie: 'no' },
+  fukurou_nagi: { food_brine: 'love', food_veggie: 'no' },
+  ginzame: { food_krill: 'love', food_veggie: 'no' },
+  shiirakansu: { food_krill: 'love', food_veggie: 'no' },
 };

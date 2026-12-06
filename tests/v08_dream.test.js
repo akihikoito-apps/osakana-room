@@ -209,12 +209,20 @@ test('canAdd：ゆめのすいそう だけ・6ぴき まで・ぜんぶで maxC
   assert.equal(sim.dream.canAdd(st, t).reason, 'full');
   assert.equal(sim.dream.addCreature(st, t, info()), null);
   // おやすみすいそうに うつすと また かける。ぜんぶで 30 で とまる
+  // v0.11：おやすみの ゆめの エリアは 20ぴき まで（20 を こえる ときは えに もどす こを えらぶ）
   const max = balance.DREAM.maxCreatures;
-  while (sim.dream.allDream(st).length < max) {
+  const perBox = balance.BOX.perWater;
+  while (sim.dream.allDream(st).length < perBox + 6) {
     if (t.fish.length >= 6) assert.ok(sim.toBox(st, t, t.fish[0].uid).ok);
     assert.ok(sim.dream.addCreature(st, t, info()));
   }
-  sim.toBox(st, t, t.fish[0].uid);
+  assert.equal(sim.toBox(st, t, t.fish[0].uid).reason, 'boxFull');
+  // いっぱいでも えに もどす こを えらべば うつせる（コインは でない）
+  const coins = st.coins;
+  const r = sim.toBox(st, t, t.fish[0].uid, { sellUid: st.box[0].uid });
+  assert.ok(r.ok && r.sold.dream && r.sold.coins === 0 && st.coins === coins);
+  // ゆめの すいそうが 2つ ある など で 30 に とどけば maxCreatures で とまる
+  while (sim.dream.allDream(st).length < max) st.box.push({ ...st.box[0], uid: 'x' + st.box.length });
   assert.equal(sim.dream.canAdd(st, t).reason, 'max');
 });
 

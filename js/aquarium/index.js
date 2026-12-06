@@ -17,6 +17,12 @@ import { Cleaner } from './clean.js';
 import { WaterChanger } from './waterchange.js';
 import { Tweezers } from './tweezers.js';
 import { mergeSpec } from './speciesDefaults.js';
+import { makeGlowHalo } from './deepGlow.js';
+
+// v0.11 しんかいの すいそう（いきもの係）：くらい 水でも いきものの 色が 見える よう すこし 自分で 光る（uSelf）＋ふちの ひかり（uRim）
+export const DEEP_FISH = { self: 0.2, rim: 0.45 };   // rim は 0.6 だと ななめで 顔に 折れ線の ように 見えた（agy）
+/** 絵の 高さ÷はば（ひかる 点の まるさを あわせる） */
+const texAsp = (t) => (t && t.image && t.image.width ? t.image.height / t.image.width : 0.5);
 
 // canvas ごとに renderer を使い回す（水槽を何度作り直しても WebGL コンテキストを増やさない）
 const RENDERERS = new WeakMap();
@@ -121,6 +127,7 @@ export function createAquarium(canvas, opts = {}) {
       f.mat.map = entry.texture;
       f.mat.needsUpdate = true;
       f.agent.heightRatio = entry.geometry.userData.heightRatio || 0.3;
+      if (f.mat.userData.u.uGlowAsp) f.mat.userData.u.uGlowAsp.value = texAsp(entry.texture);   // v0.11
     }
   }
 
@@ -179,15 +186,18 @@ export function createAquarium(canvas, opts = {}) {
     agent.heightRatio = entry.geometry.userData.heightRatio || 0.3;
     agent.clampToTank(tank.bounds, agent.onFloor);
     if (agent.onFloor && agent.surf !== 'glass') agent.pos.y = tank.groundHeight(agent.pos.x, agent.pos.z);
-    const mat = makeFishMaterial(entry.texture, limbOpts(agent, spec.id));   // v0.10 カエル・カメは 足で 泳ぐ
+    const mat = makeFishMaterial(entry.texture, { ...limbOpts(agent, spec.id), glow: spec.glow });   // v0.10 カエル・カメは 足で 泳ぐ・v0.11 ひかる 点
     if (agent.isShrimp) mat.userData.u.uK.value = 3;
     if (agent.isSnail) { mat.userData.u.uAmp.value = 0; mat.userData.u.uRim.value = 0.5; }
+    const deep = tank.waterType === 'deep';
+    if (deep) { mat.userData.u.uSelf.value = DEEP_FISH.self; mat.userData.u.uRim.value = Math.max(mat.userData.u.uRim.value, DEEP_FISH.rim); }   // v0.11 しんかい
+    if (mat.userData.u.uGlowAsp) mat.userData.u.uGlowAsp.value = texAsp(entry.texture);
     const mesh = new THREE.Mesh(entry.geometry, mat);
     mesh.rotation.order = 'YZX';
     mesh.userData.uid = info.uid;
     mesh.frustumCulled = false;
     scene.add(mesh);
-    fishes.set(info.uid, { agent, mesh, mat });
+    fishes.set(info.uid, { agent, mesh, mat, halo: makeGlowHalo(scene, spec, deep) });
   }
 
   function removeFish(uid) {
@@ -196,6 +206,7 @@ export function createAquarium(canvas, opts = {}) {
     f.agent.gone = true;   // v0.7 ピンセットが ねらって いたら やめる
     scene.remove(f.mesh);
     f.mat.dispose();
+    if (f.halo) f.halo.dispose();   // v0.11 ひかる いきもの
     fishes.delete(uid);
     // v0.8 ゆめの いきもの：その子 だけの 形と 絵を すてる（まだ できて いなければ とりやめ）
     if (f.cancel) f.cancel();
@@ -360,6 +371,7 @@ export function createAquarium(canvas, opts = {}) {
       u.uShiny.value = a.shiny ? 1 : 0;
       u.uTime.value = simTime;
       if (a.shiny) { a.shineT = (a.shineT ?? Math.random() * 4) - dt; if (a.shineT <= 0) { a.shineT = 4 + Math.random() * 4; fx.spawn('shine', anchorFor(a.uid)); } }
+      if (f.halo) f.halo.update(f.mesh, a, simTime, 1 - a.dull * 0.6);   // v0.11 ひかる いきもの（からだの 形を きめた あと）
     }
     fx.update(dt);
     // 見回し：しばらく触らないと正面に戻る

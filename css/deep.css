@@ -1,0 +1,17 @@
+/* v0.11 しんかい いきもの係：へやの たなの しんかいの すいそう（まっくらに ちかい わく＋うっすら ひかる 点） */
+.room-slot.deep .glass { border-color: rgba(70, 92, 120, 0.95); background: linear-gradient(90deg, rgba(120, 150, 190, 0.22), rgba(30, 50, 80, 0.12) 12%, rgba(30, 50, 80, 0.1) 88%, rgba(120, 150, 190, 0.2)); }
+.room-slot.deep .water { background: linear-gradient(#10243d, #07111f 55%, #03070e); }
+.room-slot.deep .water::before { background: rgba(140, 180, 230, 0.35); height: 2px; }
+.room-slot.deep .sand { background: linear-gradient(#20252e, #12151b); height: 13%; filter: none; }
+.room-slot.deep .tank-rim { background: linear-gradient(#34465c, #1f2c3c); }
+.room-slot.deep .shine { opacity: 0.35; }
+/* 中の いきものと かざりは かげ だけ うっすら */
+.room-slot.deep .rt-fish .rf img, .room-slot.deep .rt-decor img { filter: brightness(0.16) saturate(0.4); }
+.room-slot.deep .rt-fish .rf-dot { opacity: 0.15; }
+.room-slot.deep .rt-bubbles i { opacity: 0.25; }
+.rt-deep-lights { position: absolute; inset: 0; pointer-events: none; }
+.rt-deep-lights i { position: absolute; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; --c: #9fd8ff;
+  background: var(--c); box-shadow: 0 0 6px 2px var(--c); opacity: 0.2; animation: deepTwinkle 4.5s ease-in-out infinite; }
+.rt-deep-lights i.plank { width: 3px; height: 3px; margin: -1.5px; --c: #7fe8ff; animation-duration: 6.5s; }
+@keyframes deepTwinkle { 0%, 100% { opacity: 0.12; transform: translate(0, 0); } 50% { opacity: 0.85; transform: translate(4px, -3px); } }
+@media (prefers-reduced-motion: reduce) { .rt-deep-lights i { animation: none; opacity: 0.5; } }

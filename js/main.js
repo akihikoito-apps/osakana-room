@@ -18,7 +18,8 @@ import * as tutorial from './ui/tutorial.js';
 import { initAwake, awakeState } from './ui/awake.js';
 import { initBgmUi, wirePicker, bgmNow } from './ui/bgm-ui.js';
 import { makeClock, clockOf } from './ui/clock.js';   // v0.8 ゆめ係：HUD の とけい
-import { initFly, fly, hudText } from './ui/flyfx.js';   // v0.10.2 とぶコイン係：もらった コイン・ハートが 上へ とぶ
+import { initFly, fly, hudText } from './ui/flyfx.js';
+import { subSvg } from './ui/dive.js';   // v0.11 しんかい たんけん係：アナウンスの せんすいかんの 絵   // v0.10.2 とぶコイン係：もらった コイン・ハートが 上へ とぶ
 
 const params = new URLSearchParams(location.search);
 const DEBUG = params.has('debug');
@@ -323,6 +324,80 @@ async function boot() {
     box.hidden = false;
   }
   G.celebrateAutoCare = celebrateAutoCare;
+  // v0.11 しんかい たんけん係：すいそう 6つで しんかい と さかな レースが ひらいた アナウンス（state.notices.deep = { race, tankId, stored }）。
+  // おなじ はこ（#celebrate）・大きな 字・タップで つぎへ（3まい）。あいだは 時計を とめる。
+  // じゅんばん：じどう おせわきの あんない（おなじ 6つ）が さき。それが おわって へやに もどった とき に 出す
+  // （おせわきを つけに いった とちゅうで じゃま しない）。チュートリアル中・ほかの おしらせ中も まつ。1かい 見たら notices.deep を けす。
+  function celebrateDeep() {
+    const nt = state.notices?.deep;
+    if (!nt || celebrating || !state.tutorial.done || G.tutorialBusy?.()) return;
+    if (!sim.deep?.isOpen(state)) { delete state.notices.deep; return; }
+    if (state.notices?.autoCare || G.screen !== 'room') return;   // おせわきが さき・へやで 出す
+    if (!$('#adv-cel')?.hidden || !$('#dialog')?.hidden || $('#dive-fx')) { setTimeout(celebrateDeep, 1500); return; }
+    const box = $('#celebrate');
+    const race = !!nt.race;
+    const t = nt.tankId ? state.tanks.concat(state.storage || []).find((x) => x.id === nt.tankId) : null;
+    const stored = !!t && (state.storage || []).includes(t);
+    const sub = () => el('span', { class: 'cel-sub-art', html: subSvg() });
+    const tankPic = () => el('img', { src: data.itemById.tank_deep?.icon || 'assets/items/tank_deep.png', alt: '', onerror: (e) => { e.target.replaceWith(el('span', { text: '🫙' })); } });
+    const pages = [
+      { ic: () => [sub(), race ? el('span', { text: '🏁' }) : null], text: race ? 'しんかい たんけん と\nさかな レースが\nあそべるように なったよ！' : 'しんかい たんけんが\nあそべるように なったよ！', sub: 'すいそうが 6つに なったね！ すごい！' },
+      { ic: () => [tankPic()], text: 'プレゼント！\nしんかいの すいそう', sub: !t ? 'すいそうが いっぱい なので、あきが できたら とどくよ' : stored ? 'へやが いっぱい なので、そうこに いれたよ' : 'へやに おいたよ。くらい みずの すいそう だよ' },
+      { ic: () => [el('span', { text: '🧭' }), race ? el('span', { text: '🏁' }) : null], text: race ? 'しんかいは メニューの「ぼうけん」から\nレースは メニューの「レース」から' : 'しんかいは メニューの\n「ぼうけん」から いけるよ',
+        sub: 'はじめての たんけんは むりょう だよ！' },   // やじるしの あんないは 本文と かぶるので なし（Codex）
+    ];
+    let page = 0;
+    celebrating = true;
+    box.classList.add('deep');
+    const dots = el('div', { class: 'cel-page' });
+    const where = el('div', { class: 'cel-where' });
+    box.querySelector('.cel-sub').after(where, dots);
+    const ok = box.querySelector('.cel-ok'), go2 = box.querySelector('.cel-shop');
+    const showPage = () => {
+      const p = pages[page];
+      box.querySelector('.cel-ic').replaceChildren(...p.ic().filter(Boolean));
+      box.querySelector('.cel-text').textContent = p.text;
+      box.querySelector('.cel-sub').textContent = p.sub;
+      where.replaceChildren(...(p.where || []).map((w) => el('span', { text: w })));
+      dots.textContent = pages.map((_, i) => (i === page ? '●' : '○')).join('');
+      const last = page >= pages.length - 1;
+      ok.textContent = last ? 'あとで' : 'つぎへ';
+      go2.hidden = !last;
+      go2.textContent = 'しんかいへ いく';
+      const cf = box.querySelector('.confetti');
+      cf.replaceChildren();
+      if (page < 2) {
+        const colors = ['#7fe8ff', '#b8e4f5', '#ffe08a', '#c8a7ff'];
+        for (let i = 0; i < 28; i++) {
+          const q = el('i');
+          q.style.left = ((i * 37 + page * 13) % 100) + '%';
+          q.style.background = colors[i % 4];
+          q.style.animationDelay = ((i * 0.07) % 0.6) + 's';
+          q.style.setProperty('--rx', ((i * 53) % 360) + 'deg');
+          cf.append(q);
+        }
+      }
+    };
+    const close = (goTo) => {
+      box.hidden = true;
+      box.classList.remove('deep');
+      where.remove(); dots.remove();
+      go2.textContent = '🛒 おみせへ';
+      celebrating = false;
+      delete state.notices.deep;
+      G.saveNow();
+      if (goTo) go('adventure', { place: 'deep' });
+      G.emit('changed');
+    };
+    ok.onclick = () => { if (page < pages.length - 1) { page++; showPage(); } else close(false); };
+    go2.onclick = () => close(true);
+    showPage();
+    box.hidden = false;
+  }
+  G.celebrateDeep = celebrateDeep;
+  G.on('sim', (ev) => { if (ev.type === 'deepOpen') setTimeout(celebrateDeep, 1000); });
+  G.on('changed', () => { if (state.notices?.deep && !celebrating) setTimeout(celebrateDeep, 1200); });   // おせわきの あんないが おわった あと
+  G.on('screen', (name) => { if (name === 'room' && state.notices?.deep) setTimeout(celebrateDeep, 900); });   // へやに もどった とき
   G.on('sim', (ev) => { if (ev.type === 'unlock') setTimeout(celebrate, 400); if (ev.type === 'dreamGift') setTimeout(celebrateDream, 400); if (ev.type === 'autoCareGift') setTimeout(celebrateAutoCare, 600); });
   G.on('changed', () => { if (state.notices?.autoCare && !celebrating) setTimeout(celebrateAutoCare, 900); });   // ほかの おしらせが おわった あと
   $('#hud-hearts').addEventListener('click', () => toast('さかなを なでると ハートが たまるよ'));
@@ -349,8 +424,10 @@ async function boot() {
   setTimeout(celebrate, 900);
   setTimeout(celebrateDream, 1100);   // v0.8：まえに ひらいた ときに もらって まだ 見て いない・ひらいた とき もらった
   setTimeout(celebrateAutoCare, 1300);   // v0.9：もう すいそうが 6つ ある 人・まえに 見のがした 人
+  setTimeout(celebrateDeep, 1700);   // v0.11：もう すいそうが 6つ ある 人（つぎに ひらいた とき 1かいだけ）・まえに 見のがした 人
   G.on('tutorialDone', () => setTimeout(celebrate, 1200));
   G.on('tutorialDone', () => setTimeout(celebrateAutoCare, 1600));
+  G.on('tutorialDone', () => setTimeout(celebrateDeep, 2200));
 
   // あそんでいる あいだは 画面を くらく しない（Wake Lock、だめなら 無音の 小さな 動画）
   initAwake();

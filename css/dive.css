@@ -1,0 +1,157 @@
+/* v0.11 しんかい たんけん係：せんすいかんの アニメ（js/ui/dive.js）・しんかいの 画面（js/ui/adventure.js の renderDeep）・
+   メニューの レースの かぎ（js/ui/race.js）・ひらいた ときの アナウンス（main.js の #celebrate.deep）。絵は CSS と SVG だけ。 */
+
+/* ---------------- アニメ ---------------- */
+#dive-fx { position: absolute; inset: 0; z-index: 95; overflow: hidden; background: #0b2a3d; cursor: pointer; --lx: 50%; --ly: 46%; touch-action: manipulation; }
+#dive-fx .dv-sea { position: absolute; inset: 0; background: linear-gradient(#8fd3ee 0%, #3b9cc6 30%, #155a80 62%, #06243a 100%); background-size: 100% 300%; background-position: 0 0; transition: background-position 1.9s ease-in, filter 1.9s; }
+#dive-fx .dv-waves { position: absolute; left: -10%; right: -10%; top: 18%; height: 34px; background: radial-gradient(circle at 20px -6px, transparent 22px, rgba(255,255,255,0.55) 23px 26px, transparent 27px) 0 0 / 46px 34px repeat-x; animation: dvWave 2.4s linear infinite; transition: transform 1.2s ease-in, opacity 0.8s; }
+@keyframes dvWave { to { background-position: 46px 0; } }
+#dive-fx .dv-sub { position: absolute; left: 50%; top: 18%; width: min(46vw, 300px); transform: translate(-50%, -62%); transition: top 1.6s cubic-bezier(.5,0,.4,1), left 1.6s ease-in-out, width 1.4s, transform 1.4s; z-index: 5; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.25)); }
+#dive-fx .dv-sub-svg { display: block; width: 100%; height: auto; }
+#dive-fx.dv-board .dv-sub { animation: dvBob 1.1s ease-in-out infinite; }
+@keyframes dvBob { 50% { margin-top: 6px; } }
+#dive-fx .dv-prop { transform-origin: 18px 72px; animation: dvProp 0.35s linear infinite; }
+@keyframes dvProp { 50% { transform: scaleY(0.3); } }
+#dive-fx .dv-title { position: absolute; left: 0; right: 0; top: 62%; text-align: center; color: #fff; font-size: clamp(24px, 5vw, 40px); font-weight: 700; text-shadow: 0 3px 0 rgba(0,40,60,0.35); transition: opacity 0.4s; z-index: 6; }
+#dive-fx .dv-bubbles { position: absolute; inset: 0; opacity: 0; transition: opacity 0.4s; z-index: 5; pointer-events: none; }
+#dive-fx .dv-bubbles i { position: absolute; bottom: -20px; width: var(--s); height: var(--s); border-radius: 50%; border: 2px solid rgba(255,255,255,0.7); background: rgba(255,255,255,0.15); animation: dvBub 1.4s linear infinite; }
+@keyframes dvBub { from { transform: translateY(0); } to { transform: translateY(-115vh); } }
+#dive-fx .dv-depth { position: absolute; right: calc(var(--safe-r, 0px) + 16px); top: calc(var(--safe-t, 0px) + 14px); padding: 6px 14px; border-radius: 999px; background: rgba(0,20,32,0.55); color: #bfefff; font-size: 16px; opacity: 0; transition: opacity 0.4s; z-index: 7; }
+#dive-fx .dv-depth b { font-size: 22px; color: #fff; min-width: 3.2em; display: inline-block; text-align: right; }
+/* くらい 中 */
+#dive-fx .dv-hide { position: absolute; inset: 0; z-index: 1; opacity: 0; transition: opacity 0.6s; background: radial-gradient(ellipse at 50% 120%, #1d3a4a 0 30%, #0a1822 60%); }
+#dive-fx .dv-rock { position: absolute; bottom: -4%; border-radius: 48% 52% 0 0 / 70% 70% 0 0; background: linear-gradient(#3b4d57, #1c2a31); }
+#dive-fx .dv-rock.r1 { left: -4%; width: 34%; height: 34%; }
+#dive-fx .dv-rock.r2 { left: 60%; width: 46%; height: 26%; }
+#dive-fx .dv-rock.r3 { left: 26%; width: 22%; height: 16%; }
+#dive-fx .dv-glow { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: #7fe8ff; box-shadow: 0 0 12px 4px rgba(127,232,255,0.7); animation: dvBlink 2.2s ease-in-out infinite; }
+#dive-fx .dv-glow.g1 { left: 18%; top: 30%; }
+#dive-fx .dv-glow.g2 { left: 78%; top: 24%; animation-delay: 0.7s; background: #c8a7ff; box-shadow: 0 0 12px 4px rgba(200,167,255,0.7); }
+#dive-fx .dv-glow.g3 { left: 66%; top: 62%; animation-delay: 1.3s; }
+@keyframes dvBlink { 50% { opacity: 0.25; } }
+/* さいごに 見つかる「なにか」（まんなかで ふくらむ ひかり） */
+#dive-fx .dv-find { position: absolute; left: 50%; top: 46%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: radial-gradient(circle, #fff 0 25%, #bff4ff 40%, rgba(127,232,255,0) 70%); opacity: 0; transform: scale(0.3); transition: transform 0.7s ease-out, opacity 0.4s; }
+#dive-fx.rare .dv-find, #dive-fx.shiny .dv-find { background: radial-gradient(circle, #fff 0 25%, #ffe9a0 42%, rgba(255,214,90,0) 70%); }
+#dive-fx.found .dv-find { opacity: 1; transform: scale(3.2); }
+#dive-fx .dv-snow { position: absolute; inset: 0; z-index: 2; opacity: 0; transition: opacity 0.6s; pointer-events: none; }
+#dive-fx .dv-snow i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: rgba(230,245,255,0.8); animation: dvSnow 3s linear infinite; }
+@keyframes dvSnow { from { transform: translate(0, -10px); } to { transform: translate(8px, 40px); opacity: 0; } }
+/* サーチライト：まっくらな 幕に 光の わの あなを あける */
+#dive-fx .dv-dark { position: absolute; inset: 0; z-index: 3; opacity: 0; pointer-events: none; transition: opacity 0.7s;
+  background: radial-gradient(circle min(20vw, 20vh) at var(--lx) var(--ly), rgba(0,0,0,0) 0 55%, rgba(6,22,40,0.72) 80%, rgba(6,22,40,0.95) 100%); }   /* まっくろ より ふかい こん（こわく ない ように。agy） */
+#dive-fx .dv-beam { position: absolute; inset: 0; z-index: 4; mix-blend-mode: screen; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+#dive-fx .dv-beam svg { position: absolute; inset: 0; }
+
+#dive-fx .dv-narr { position: absolute; left: 50%; bottom: calc(var(--safe-b, 0px) + 18px); transform: translateX(-50%); width: min(92%, 640px); padding: 10px 18px; border-radius: 18px; background: rgba(0, 16, 26, 0.72); color: #fff; text-align: center; font-size: clamp(18px, 3.4vw, 26px); line-height: 1.45; z-index: 7; opacity: 0; transition: opacity 0.5s; }
+#dive-fx .dv-narr span { display: inline; opacity: 0; transition: opacity 0.6s; }
+#dive-fx .dv-narr span:nth-child(2)::before { content: ' '; }
+#dive-fx .dv-narr span:nth-child(3) { display: block; color: #fff3b0; font-weight: 700; }
+#dive-fx .dv-white { position: absolute; inset: 0; z-index: 9; background: radial-gradient(circle at var(--lx) var(--ly), #fff 0 40%, #f4fdff 100%); opacity: 0; pointer-events: none; transition: opacity 0.9s ease-in-out; }   /* きゅうに ぴかっと しない（ぽわーっと。Codex） */
+#dive-fx.rare .dv-white, #dive-fx.shiny .dv-white { background: radial-gradient(circle at var(--lx) var(--ly), #fff 0 35%, #fff6d6 100%); }
+#dive-fx .dv-skip { position: absolute; left: calc(var(--safe-l, 0px) + 14px); top: calc(var(--safe-t, 0px) + 14px); padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.25); color: #fff; font-size: 13px; z-index: 8; }
+
+/* もぐる */
+#dive-fx.dv-dive .dv-sea { background-position: 0 100%; }
+#dive-fx.dv-dive .dv-waves { transform: translateY(-40vh); opacity: 0; }
+#dive-fx.dv-dive .dv-sub { top: 48%; transform: translate(-50%, -50%) rotate(8deg); animation: dvShake 0.5s ease-in-out infinite; }
+@keyframes dvShake { 50% { margin-left: 3px; } }
+#dive-fx.dv-dive .dv-bubbles, #dive-fx.dv-dive .dv-depth { opacity: 1; }
+#dive-fx.dv-dive .dv-title { opacity: 0; }
+/* さがす */
+#dive-fx.dv-search .dv-sea, #dive-fx.dv-white .dv-sea { background-position: 0 100%; filter: brightness(0.35); }
+#dive-fx.dv-search .dv-waves, #dive-fx.dv-white .dv-waves, #dive-fx.dv-search .dv-title, #dive-fx.dv-white .dv-title { opacity: 0; }
+#dive-fx.dv-search .dv-sub, #dive-fx.dv-white .dv-sub { left: 13%; top: 30%; width: min(26vw, 190px); transform: translate(-50%, -50%) rotate(-4deg); filter: brightness(0.75) drop-shadow(0 0 6px rgba(0,0,0,0.6)); }
+#dive-fx.dv-search .dv-hide, #dive-fx.dv-search .dv-snow, #dive-fx.dv-search .dv-dark, #dive-fx.dv-search .dv-beam,
+#dive-fx.dv-white .dv-hide, #dive-fx.dv-white .dv-snow, #dive-fx.dv-white .dv-dark { opacity: 1; }
+#dive-fx.dv-search .dv-depth { opacity: 1; }
+#dive-fx.dv-search .dv-narr { opacity: 1; }
+#dive-fx.dv-search .dv-narr span:nth-child(1) { opacity: 1; }
+#dive-fx.dv-search .dv-narr span:nth-child(2) { opacity: 1; transition-delay: 0.6s; }
+#dive-fx.dv-search.found .dv-narr span:nth-child(3) { opacity: 1; }
+#dive-fx.dv-search .dv-lamp { fill: #fffbe0; }
+/* まっしろ */
+#dive-fx.dv-white .dv-white { opacity: 1; }
+#dive-fx.dv-white .dv-skip, #dive-fx.dv-white .dv-narr { opacity: 0; }
+#dive-fx.dv-out { pointer-events: none; }
+#dive-fx.dv-out .dv-white { opacity: 1; }
+#dive-fx.dv-out { animation: dvOut 0.6s ease-out forwards; }
+@keyframes dvOut { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #dive-fx *, #dive-fx { animation: none !important; transition-duration: 0.15s !important; }
+}
+@media (max-height: 420px) {
+  #dive-fx .dv-narr { font-size: 18px; padding: 6px 14px; bottom: calc(var(--safe-b, 0px) + 10px); }
+  #dive-fx .dv-sub { width: min(36vw, 220px); }
+}
+
+/* ---------------- しんかいの 画面 ---------------- */
+#scr-adventure.adv-deep { background: radial-gradient(ellipse 70% 30% at 20% 105%, #1f3a47 0 60%, transparent 61%), radial-gradient(ellipse 60% 25% at 90% 105%, #18303c 0 60%, transparent 61%), linear-gradient(#123a52 0%, #0a2133 45%, #040f19 100%); color: #eaf8ff; }
+#scr-adventure.adv-deep .adv-bg img { opacity: 0.85; }
+#scr-adventure.adv-deep .at-name, #scr-adventure.adv-deep .at-sub { color: #eaf8ff; }
+.deep-stage { position: relative; flex: 1; min-height: 120px; display: grid; place-items: center; }
+.deep-stage .ds-sub { width: min(40vw, 280px); animation: dvBob 2.4s ease-in-out infinite; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.4)); }
+.deep-stage .ds-sub .dv-sub-svg { display: block; width: 100%; height: auto; }
+.deep-stage .ds-light { position: absolute; left: 50%; top: 50%; width: 46%; height: 70%; transform: translate(-6%, -50%); background: radial-gradient(ellipse at 0% 50%, rgba(255,246,194,0.28), rgba(255,246,194,0) 70%); pointer-events: none; }
+.deep-stage .ds-snow { position: absolute; inset: 0; pointer-events: none; }
+.deep-stage .ds-snow i { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: rgba(230,245,255,0.7); animation: dvSnow 4s linear infinite; }
+.deep-coin { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.92); color: #244653; font-size: 15px; }
+.deep-coin b { font-size: 18px; }
+.deep-go small { display: flex; align-items: center; gap: 4px; justify-content: center; }
+.deep-go.free { background: linear-gradient(#ffe27a, #ffc93c); color: #5a3d00; }
+.deep-go.cant { filter: saturate(0.4); opacity: 0.85; }
+.deep-note { text-align: center; font-size: 14px; color: #bfe6f5; margin-top: 4px; }
+.deep-pity { padding: 2px 12px; border-radius: 999px; background: #ffe08a; color: #6a4a00; font-size: 14px; font-weight: 700; }
+/* たりない／かくにん の パネル */
+.ap-box.deep-ask { text-align: center; }
+.ap-box.deep-ask .ap-title, .ap-box.deep-ask .ap-have, .ap-box.deep-ask .ap-confirm-left { text-align: center; justify-content: center; }
+.ap-box.deep-ask .da-sub { width: 150px; margin: 0 auto 4px; }
+.ap-box.deep-ask .da-sub .dv-sub-svg { width: 100%; height: auto; display: block; }
+/* ぼうけんの カード：しんかい・かぎ */
+.adv-card[data-place="deep"] { background: #061826; }
+.adv-card .ac-bg-css { display: block; background:
+  radial-gradient(ellipse 60% 40% at 30% 100%, #23414f 0 60%, transparent 61%),
+  radial-gradient(ellipse 50% 30% at 85% 100%, #1a3340 0 60%, transparent 61%),
+  radial-gradient(circle at 20% 30%, rgba(127,232,255,0.9) 0 2px, transparent 3px),
+  radial-gradient(circle at 72% 22%, rgba(200,167,255,0.9) 0 2px, transparent 3px),
+  radial-gradient(circle at 55% 48%, rgba(127,232,255,0.8) 0 1.5px, transparent 2.5px),
+  linear-gradient(#1d5677 0%, #0b2c44 45%, #04121d 100%); }
+.adv-card .ac-deep-sub { position: absolute; right: 8%; top: 18%; width: 46%; opacity: 0.95; pointer-events: none; }
+.adv-card .ac-deep-sub .dv-sub-svg { width: 100%; height: auto; display: block; }
+.adv-card.locked { filter: grayscale(0.55) brightness(0.85); }
+.adv-card.locked .ac-chip { background: #fff; color: #5b6f78; }
+.adv-locked-line { text-align: center; font-size: 14px; color: var(--ink-soft, #5b6f78); margin-top: 6px; }
+
+/* ---------------- メニューの レース（すいそう 6つ まで かぎ） ---------------- */
+#btn-race { position: relative; }
+#btn-race .rb-lock { position: absolute; top: 6px; left: 8px; font-size: 18px; }
+#btn-race .rb-need { display: none; font-size: 12px; line-height: 1.1; padding: 1px 8px; border-radius: 999px; background: rgba(255,255,255,0.85); color: #5b6f78; margin-top: 2px; }
+#btn-race.locked { filter: grayscale(0.6); opacity: 0.85; }
+#btn-race.locked .rb-need { display: block; }
+#btn-race.wiggle { animation: rbWiggle 0.4s ease-in-out; }
+@keyframes rbWiggle { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@media (min-height: 600px) and (min-width: 900px) { #btn-race .rb-need { font-size: 15px; } }
+
+/* ---------------- ひらいた ときの アナウンス（#celebrate.deep） ---------------- */
+#celebrate.deep .cel-box { background: linear-gradient(#e9f8ff, #fff 60%); }
+#celebrate.deep .cel-text { font-size: 28px; line-height: 40px; white-space: pre-line; font-weight: 700; }
+#celebrate.deep .cel-ic { display: flex; justify-content: center; align-items: center; gap: 10px; font-size: 54px; }
+#celebrate.deep .cel-ic .dv-sub-svg { width: 120px; height: auto; }
+#celebrate.deep .cel-ic img { width: 84px; height: 84px; object-fit: contain; }
+#celebrate.deep .cel-where { display: flex; gap: 10px; justify-content: center; margin-top: 8px; flex-wrap: wrap; }
+#celebrate.deep .cel-where span { padding: 4px 12px; border-radius: 12px; background: #eaf6fd; font-size: 16px; }
+#celebrate.deep .cel-page { margin-top: 6px; color: #9ab; letter-spacing: 4px; }
+@media (max-height: 420px) { #celebrate.deep .cel-text { font-size: 23px; line-height: 32px; } #celebrate.deep .cel-ic { font-size: 40px; } #celebrate.deep .cel-ic .dv-sub-svg { width: 90px; } }
+@media (min-height: 600px) and (min-width: 900px) { #celebrate.deep .cel-text { font-size: 34px; line-height: 48px; } }
+
+/* しんかいの 画面：パネル（けっか・かくにん）は ふつうの 字の いろ。見出しは くらい ガラス */
+#scr-adventure.adv-deep .adv-panel { color: var(--ink); }
+#scr-adventure.adv-deep .adv-title { background: rgba(0, 20, 34, 0.6); box-shadow: none; }
+
+/* 2かいめの 見なおし（Codex・agy）：せんすいかんの 小さな え・むりょうの しるし・カードの せんすいかんの ばしょ・レースの かぎ */
+.ic-sub { display: inline-block; width: 1.6em; vertical-align: -0.2em; margin-right: 4px; }
+.ic-sub .dv-sub-svg { width: 100%; height: auto; display: block; }
+.deep-free-badge { align-self: center; width: fit-content; margin: 0 auto 6px; padding: 4px 16px; border-radius: 999px; background: #ffe27a; color: #5a3d00; font-size: 18px; font-weight: 800; box-shadow: 0 2px 0 rgba(120, 80, 0, 0.25); }
+.deep-go small { font-size: 12px; opacity: 0.85; }
+.adv-card .ac-deep-sub { right: auto; left: 50%; top: 10%; width: 30%; transform: translateX(-10%); }
+#btn-race .rb-ic { position: relative; display: inline-block; }
+#btn-race .rb-lock { top: auto; left: auto; right: -10px; bottom: -4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-size: 14px; box-shadow: var(--shadow); }

@@ -307,6 +307,10 @@ async function run(browser, base, W, H) {
     await shot('18b_room_menu');
     const seen = await p.evaluate(() => [...document.querySelectorAll('#room-nav > *')].filter((e) => e.getClientRects().length).map((e) => e.dataset.go || e.id));
     notes.push('v0.10.3 メニューの なか: ' + seen.join(' '));
+    // v0.11：レースは すいそう 6つで ひらく（チュートリアル直後は かぎ＋「すいそう ○／6」）
+    const rl = await p.evaluate(() => ({ locked: document.getElementById('btn-race')?.classList.contains('locked'), need: document.querySelector('#btn-race .rb-need')?.textContent || '' }));
+    notes.push('v0.11 レースの マス（チュートリアル直後）: ' + JSON.stringify(rl));
+    if (!rl.locked || !/すいそう \d+／6/.test(rl.need)) notes.push('【不具合】チュートリアル直後の レースに かぎと「すいそう ○／6」が ない');
     // そうこ は 6ばんめの すいそうが ひらく まで 出ない（storage.js）。ほかの 7つは チュートリアルの あと かならず ある
     const need = ['shop', 'dex', 'missions', 'btn-adventure', 'minigame', 'btn-race', 'box'];
     const lack = need.filter((k) => !seen.includes(k));
@@ -353,6 +357,10 @@ async function run(browser, base, W, H) {
   // 11. v0.9：すいそうが 6つに なる → じどう おせわきの あんない（3まい）→ つけに いく → 1つ とりつける → じどうで ごはん
   if (await p.evaluate(() => !!G.sim.autocare)) {
     try { await v09(); } catch (e) { notes.push('【不具合？】v0.9 おせわきの ながれが とちゅうで とまった: ' + e.message.split('\n').slice(0, 8).join(' / ')); await shot('99_v09_stopped').catch(() => {}); }
+  }
+  // 12a. v0.11 しんかい たんけん：6つで アナウンス（3まい）→ しんかいへ → むりょうで もぐる（アニメの コマ）→ みつけた → 3000の かくにん・たりない → メニュー（レースが ひらいた）
+  if (await p.evaluate(() => !!G.sim.deep)) {
+    try { await v011(); } catch (e) { notes.push('【不具合？】v0.11 しんかいの ながれが とちゅうで とまった: ' + e.message.split('\n').slice(0, 8).join(' / ')); await shot('99_v011_stopped').catch(() => {}); }
   }
   // 12. v0.10 レース：へやの ボタン → えらぶ → かんたん → 3・2・1 → じどうで はしる（とちゅうで はやおくり）→ けっか → へや
   if (await p.evaluate(() => !!G.sim.raceReward && !!document.getElementById('btn-race'))) {
@@ -791,6 +799,79 @@ async function run(browser, base, W, H) {
     await goRoom(); await p.waitForTimeout(800);
     if (!(await p.$('.room-slot .slot-ac'))) notes.push('【不具合】へやの 棚に おせわきの しるしが ない（そうこに ある とき いがい）');
     await shot('73_autocare_room');
+  }
+
+  // v0.11 しんかい たんけん係：アナウンス → しんかい → むりょうで もぐる → けっか → かくにん → メニュー
+  async function v011() {
+    const goRoom = async () => { for (let i = 0; i < 4 && (await st()).scr !== 'room'; i++) { await p.click('#btn-back'); await p.waitForTimeout(500); } };
+    await goRoom();
+    const pre = await p.evaluate(() => {
+      const s = G.state;
+      while (s.tanks.length + (s.storage || []).length < 6) if (!G.sim.addTank(s, 'fresh', ['heater', 'air_pump'])) break;
+      G.emit('changed');
+      return { open: G.sim.deep.isOpen(s), notice: !!s.notices?.deep, race: G.sim.deep.raceOpen(s), tanks: s.tanks.length + (s.storage || []).length };
+    });
+    notes.push('v0.11 しんかい まえ: ' + JSON.stringify(pre));
+    const cel = await p.waitForFunction(() => !document.getElementById('celebrate').hidden && document.getElementById('celebrate').classList.contains('deep'), null, { timeout: 15000 }).then(() => true, () => false);
+    if (!cel) { notes.push('【不具合】すいそうが 6つに なっても しんかい・レースの アナウンスが でない'); return; }
+    const pages = [];
+    for (let i = 0; i < 3; i++) {
+      pages.push((await p.textContent('#celebrate .cel-text')).replace(/\n/g, ' '));
+      await shot(`90_deep_announce_${i + 1}`);
+      if (i < 2) { await p.click('#celebrate .cel-ok'); await p.waitForTimeout(300); }
+    }
+    notes.push('v0.11 アナウンス: ' + pages.join(' / '));
+    const got = await p.evaluate(() => ({ deep: !!G.state.unlocks.deep, race: !!G.state.unlocks.race, tank: G.state.tanks.concat(G.state.storage || []).filter((t) => t.water === 'deep').length }));
+    if (!got.deep || !got.race || got.tank !== 1) notes.push('【不具合】しんかい・レース・しんかいの すいそう が そろって いない: ' + JSON.stringify(got));
+    await p.click('#celebrate .cel-shop');
+    await p.waitForFunction(() => G.screen === 'adventure' && !!document.querySelector('#scr-adventure .deep-go'), null, { timeout: 8000 });
+    await shot('91_deep_screen');
+    const c0 = await p.evaluate(() => G.state.coins);
+    await p.click('#scr-adventure .deep-go');
+    await p.waitForSelector('#dive-fx.dv-board', { timeout: 4000 });
+    await shot('92_dive_board');
+    await p.waitForSelector('#dive-fx.dv-dive', { timeout: 4000 });
+    await shot('93_dive_dive');
+    await p.waitForSelector('#dive-fx.dv-search', { timeout: 5000 });
+    await p.waitForTimeout(300);
+    await shot('94_dive_search');
+    await p.waitForSelector('#dive-fx.found', { timeout: 5000 });
+    await shot('95_dive_found');
+    await p.waitForSelector('#dive-fx.dv-white', { timeout: 5000 });
+    await p.waitForTimeout(250);
+    { const f = join(OUT, `${tag}_96_dive_white.png`); await p.screenshot({ path: f }); shots.push(f); }
+    await p.waitForSelector('#scr-adventure .ar-box-wrap', { timeout: 8000 });
+    await shot('97_deep_result');
+    const res = await p.evaluate(() => ({ coins: G.state.coins, free: !!G.state.unlocks.deepFree, verb: document.querySelector('.ar-verb')?.textContent, name: document.querySelector('.ar-name')?.textContent, mode: G.state.adventure.catch?.mode }));
+    notes.push('v0.11 さいしょの たんけん: ' + JSON.stringify(res));
+    if (res.coins !== c0 || !res.free || res.mode !== 'deep') notes.push('【不具合】さいしょの たんけんが むりょうに ならない／しんかいの 子で ない');
+    await p.click('#scr-adventure .ar-btns .btn');
+    await p.waitForTimeout(600);
+    // 2かいめ：3000コインの かくにん → やめる。たりない ときは やさしく
+    await p.evaluate(() => { G.state.coins = 3500; G.refreshHud(); G.emit('changed'); });
+    await p.waitForTimeout(300);
+    await p.click('#scr-adventure .deep-go');
+    await p.waitForSelector('.deep-ask .da-yes', { timeout: 4000 });
+    await shot('98_deep_confirm');
+    await p.click('.deep-ask .btn.soft');
+    await p.evaluate(() => { G.state.coins = 1200; G.refreshHud(); G.emit('changed'); });
+    await p.waitForTimeout(300);
+    await p.click('#scr-adventure .deep-go');
+    await p.waitForSelector('.deep-ask', { timeout: 4000 });
+    await shot('98b_deep_coins');
+    const left = await p.evaluate(() => ({ coins: G.state.coins, txt: document.querySelector('.deep-ask .ap-title')?.textContent }));
+    notes.push('v0.11 たりない とき: ' + JSON.stringify(left));
+    if (left.coins !== 1200) notes.push('【不具合】たりない のに コインが へった');
+    await p.click('.deep-ask .btn.primary');
+    await p.evaluate((c) => { G.state.coins = c; G.refreshHud(); G.emit('changed'); }, c0);
+    await goRoom();
+    await p.waitForTimeout(500);
+    await p.click('#btn-room-menu'); await p.waitForTimeout(400);
+    await shot('99_menu_after_deep');
+    const rl = await p.evaluate(() => ({ raceLocked: document.getElementById('btn-race')?.classList.contains('locked'), adv: document.querySelector('#btn-adventure .arb-sub')?.textContent }));
+    notes.push('v0.11 メニュー（ひらいた あと）: ' + JSON.stringify(rl));
+    if (rl.raceLocked) notes.push('【不具合】しんかいが ひらいたのに レースが かぎの まま');
+    await p.click('#room-menu .rm-close'); await p.waitForTimeout(300);
   }
 
   // v0.10 レース係：えらぶ → かんたん → じどうで はしる（とちゅうで はやおくり）→ けっか → へや

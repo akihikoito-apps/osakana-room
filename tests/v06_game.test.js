@@ -132,6 +132,7 @@ test('そうこ：セーブ・よみこみ（古い セーブは []・7つめ �
   const st = unlocked();
   for (let i = 0; i < 6; i++) sim.addTank(st, i % 2 ? 'salt' : 'fresh', []);
   addFish(st, 'guppy', st.storage[0].water === 'fresh' ? st.storage[0] : st.tanks[0]);
+  st.unlocks.deep = st.unlocks.deepTank = 1;   // v0.11：しんかいの すいそうは もう もらった ことに する（よみこみで ふえない）
   const back = S.migrate(JSON.parse(JSON.stringify(st)), init);
   sim.normalize(back);
   assert.equal(back.tanks.length, 6);

@@ -11,6 +11,8 @@ import * as DR from './dream.js';  // v0.8 ゆめ係：ゆめのすいそう（s
 export * as dream from './dream.js';
 import * as AC from './autocare.js';   // v0.9 おせわき係：じどう おせわき（sim.autocare として 再輸出）
 export * as autocare from './autocare.js';
+import * as DP from './deep.js';   // v0.11 しんかい たんけん係：すいそう 6つで しんかい・レースが ひらく（sim.deep として 再輸出）
+export * as deep from './deep.js';
 import * as RS from './race/stats.js';   // v0.10 のうりょく係：レースの のうりょく（sim.race として 再輸出）
 export * as race from './race/stats.js';
 export * as raceReward from './race/reward.js';   // v0.10 レース係：レースの ごほうび（sim.raceReward.finish(state, uid, level, rank)）
@@ -49,7 +51,7 @@ const FALLBACK = {
   // v0.5 かりすいそう（ボックス）・ミニゲーム（balance.js に BOX・MINIGAME が あれば そちら）
   // Codex・agy とも「にがせない ので 上限は なし」→ じっしつ なしの 300。
   // クイズ：5もん・1もん 8コイン＋ぜんもん せいかい 10（さいだい 50。Codex 25／agy 60 の あいだ）
-  BOX: { max: 300 },
+  BOX: { perWater: 20, sell: { 1: 10, 2: 20, 3: 60, 4: 120, 5: 250 }, shinyMul: 3, crownMul: 1.5, shopCap: 0.5 },   // v0.11：エリアごとに 20ぴき（balance.js の BOX が 勝つ）
   MINIGAME: { quiz: { cost: 10, questions: 5, coinPerCorrect: 8, perfectBonus: 10, choices: 3, minPool: 6 } },
   // v0.6 そうこ（ゲーム係）：へや（TANKS.max）＋そうこ の すいそうの かずの 上限。Codex・agy とも 18
   STORAGE: { total: 18 },
@@ -185,9 +187,11 @@ export function normalize(state) {
   if (state.quiz && !(Array.isArray(state.quiz.qs) && state.quiz.qs.length)) state.quiz = null;
   DR.normalizeState(state);    // v0.8 ゆめ係：ゆめのすいそうの 形・f.dream
   normSizeState(state);        // v0.6 個体差：ずかんの きろく・古い ビッグの 魚の おおきさ
+  normDexOwned(state);         // v0.11 ずかん係：いま いる 子の しゅるい・キラキラが ずかんに ない 古い セーブを うめる（へらさない）
   checkUnlock(state);         // 読み込んだ 直後にも しらべる（v0.1 で もう 6ぴき なら ここで ひらく）
   DR.checkGift(state);        // v0.8：もう 5にちめを すぎて いる 人は ひらいた とき もらえる（おしらせは state.notices.dream）
   AC.normalizeState(state);   // v0.9 おせわき係：かずを そろえる・もう すいそうが 6つ ある 人は ここで もらう（おしらせは state.notices.autoCare）
+  DP.checkOpen(state);        // v0.11 たんけん係：もう すいそうが 6つ ある 人は ここで しんかい・レースが ひらく（おしらせは state.notices.deep）
   return state;
 }
 
@@ -344,6 +348,7 @@ export function tick(state, gameMinutes, rnd = Math.random) {
   }
   DR.checkGift(state, events);   // v0.8 ゆめ係：5にちめ あさ 6じ いこうに ゆめのすいそう（{ type:'dreamGift', tankId, stored }）
   AC.checkGift(state, events);   // v0.9 おせわき係：すいそうが 6つで じどう おせわき 3つ（{ type:'autoCareGift', count }）
+  DP.checkOpen(state, events);   // v0.11 たんけん係：すいそうが 6つで しんかい・レース（{ type:'deepOpen', race }・{ type:'gift', key:'deepTank' }）
   checkMissions(state, events);
   return events;
 }
@@ -1219,27 +1224,164 @@ export function setFeeder(t, on) { t.feederOn = !!on; return t.feederOn; }
 // 水槽の 生きものを そのままの すがた（そだち・なつき・けんこう …）で あずける。中では 時間が すすまない
 // （tick は state.tanks しか 見ない）。あずけると 水槽に あきが できるので また かえる。
 // 1つめの 水槽の 6ぴき かいほう・ずかん・ハートの 合計は いちど ふえたら もどらない。
-export const boxMax = () => B.BOX?.max ?? 60;
+// v0.11 おやすみ・ずかん係：エリア（その 子の water。ゆめは 'dream'）ごとに BOX.perWater ぴき まで。
+// こえる ときは 入る まえに「いっぱいだよ」→ あたらしい 子も ふくめて 1ぴき えらんで ペットショップへ（sellUid）。
+// おやすみへ 入る 入り口は ぜんぶ boxAdmit を とおる（toBox・placeCatch〈つり・ガサガサ・しんかい〉・giveCreature・iap・ゆめの なおし）。
+// とくべつ（source 'premium'・お金を はらった 子）は かずに 入れない・えらべない。
+// もう こえている 古い セーブは けさない：入れる たびに 1ぴき ゆずる（ふえも へりも しない）。
+/** 上限（1つの エリア） */
+export const boxLimit = () => B.BOX?.perWater ?? 20;
+/** むかしの 名まえ（＝ 1つの エリアの 上限） */
+export const boxMax = boxLimit;
+/** その 子の エリア：ゆめは 'dream'、ほかは しゅるいの water */
+export const boxWaterOf = (f) => (isDreamF(f) ? 'dream' : D.fishById[f?.speciesId]?.water || 'fresh');
+/** かずに 入れない 子（お金を はらった とくべつ） */
+export const boxExempt = (f) => f?.source === 'premium';
+/** その エリアの かず（とくべつは かぞえない） */
+export const boxCount = (state, water) => (state.box || []).filter((f) => !boxExempt(f) && boxWaterOf(f) === water).length;
+/** f が もう 1ぴき 入れるか */
+export const boxFits = (state, f) => boxExempt(f) || boxCount(state, boxWaterOf(f)) < boxLimit();
+/**
+ * ペットショップに ゆずった ときの おれいの コイン（ゆめは 絵に もどすので 0。とくべつは null＝えらべない）。
+ * レア度の きほん × キラキラ × おうかん。おみせで うっている しゅるいは ねだんの はんぶん まで（かって ゆずる で もうからない）
+ */
+export function sellCoins(f) {
+  if (!f || boxExempt(f)) return null;
+  if (isDreamF(f)) return 0;
+  const X = B.BOX || {};
+  const sp = D.fishById[f.speciesId];
+  let c = X.sell?.[sp?.rarity ?? 1] ?? 10;
+  if (f.shiny) c *= X.shinyMul ?? 3;
+  if (sizeOf(f).crown) c *= X.crownMul ?? 1.5;
+  if (sp?.price != null) c = Math.min(c, sp.price * (X.shopCap ?? 0.5));
+  return Math.max(5, Math.floor(c / 5) * 5);
+}
+/** 21ぴきから えらべる 子：あたらしい 子 f（さいしょ）と、おやすみの おなじ エリアの 子（とくべつは のぞく） */
+export function boxSellChoices(state, f) {
+  const w = boxWaterOf(f);
+  return [f, ...(state.box || []).filter((g) => g.uid !== f.uid && !boxExempt(g) && boxWaterOf(g) === w)];
+}
+/** f を 入れる ために uid を ゆずって よいか */
+function sellOk(state, f, uid) {
+  if (!uid) return false;
+  if (uid === f.uid) return !boxExempt(f);
+  const g = (state.box || []).find((x) => x.uid === uid);
+  return !!g && !boxExempt(g) && boxWaterOf(g) === boxWaterOf(f);
+}
+/** ゆずる（state から もう ぬいてある 子）。コイン・きろく。ずかんは けさない */
+function handOver(state, g) {
+  const dream = isDreamF(g);
+  const coins = dream ? 0 : addCoin(state, sellCoins(g) || 0);
+  inc(state, dream ? 'dreamRelease' : 'boxSell');
+  delete g.boxedAt; delete g.from;
+  return { fish: g, coins, dream };
+}
+/**
+ * おやすみすいそうに 入れる（入り口は ぜんぶ ここ）。f は まだ どこにも 入って いない 子。
+ * opts.sellUid：いっぱいの とき ゆずる 子（f.uid なら f を ゆずる）。opts.force：なおし 用（上限を 見ない）。
+ * { ok:true, where:'box'|'shop', fish, sold } か { ok:false, reason:'boxFull'|'badSell', water, count, max }
+ */
+export function boxAdmit(state, f, { sellUid = null, force = false } = {}) {
+  state.box ||= [];
+  const water = boxWaterOf(f);
+  const put = (sold) => { f.boxedAt = state.clock.min; state.box.push(f); return { ok: true, where: 'box', fish: f, sold }; };
+  if (force || boxFits(state, f)) return put(null);
+  const info = { water, count: boxCount(state, water), max: boxLimit() };
+  if (!sellUid) return { ok: false, reason: 'boxFull', ...info };
+  if (!sellOk(state, f, sellUid)) return { ok: false, reason: 'badSell', ...info };
+  if (sellUid === f.uid) return { ok: true, where: 'shop', fish: f, sold: handOver(state, f) };
+  const [g] = state.box.splice(state.box.findIndex((x) => x.uid === sellUid), 1);
+  return put(handOver(state, g));
+}
+/** おやすみすいそうの 子を 1ぴき ペットショップへ（ぎゅうぎゅうの ときに じぶんで へらす 用）。{ ok, sold, events } */
+export function boxSell(state, uid) {
+  const i = (state.box || []).findIndex((x) => x.uid === uid);
+  if (i < 0 || boxExempt(state.box[i])) return { ok: false, reason: 'none' };
+  const [g] = state.box.splice(i, 1);
+  return { ok: true, sold: handOver(state, g), events: done(state) };
+}
+/** 上限を こえている エリア（古い セーブ）：[{ water, count, max }] */
+export const boxOver = (state) => [...new Set((state.box || []).filter((f) => !boxExempt(f)).map(boxWaterOf))]
+  .map((water) => ({ water, count: boxCount(state, water), max: boxLimit() })).filter((x) => x.count > x.max);
+// ---------------- v0.11 ずかん（おやすみ・ずかん係） ----------------
+// ずかんに のせるのは ゆめ用（hidden）いがいの ぜんぶ：おみせ・つり・ガサガサ・とくべつ・しんかい。
+// エリアは その しゅるいの water（かわ・うみ・いけ・しんかい …）。いちど 手に入れたら state.dex は けさない（ゆずっても のこる）。
+export const DEX_AREAS = ['fresh', 'salt', 'pond', 'deep'];
+/** ずかんの しゅるい（FISH の じゅん）。water を わたすと その エリアだけ */
+export const dexList = (water = null) => D.FISH.filter((sp) => !sp.hidden && sp.obtain !== 'dream' && (!water || sp.water === water));
+/** ずかんの エリア（しゅるいが ある もの。DEX_AREAS の じゅん → あとから ふえた 水） */
+export function dexAreas() {
+  const ws = [...new Set(dexList().map((sp) => sp.water))];
+  return DEX_AREAS.filter((w) => ws.includes(w)).concat(ws.filter((w) => !DEX_AREAS.includes(w)));
+}
+/** いま いる 子（すいそう・そうこ・おやすみ・まっている 子）の しゅるいと キラキラを ずかんに うめる（古い セーブ。へらさない） */
+function normDexOwned(state) {
+  const all = state.tanks.concat(state.storage || []).flatMap((t) => t.fish || []).concat(state.box || [])
+    .concat(state.adventure?.catch?.fish ? [state.adventure.catch.fish] : []);
+  const shinyN = {};
+  for (const f of all) {
+    const sp = D.fishById[f?.speciesId];
+    if (!sp || sp.hidden || sp.obtain === 'dream' || isDreamF(f)) continue;
+    if (!state.dex[sp.id]) state.dex[sp.id] = { first: state.daily?.day ?? 1, count: 1, shiny: 0, crown: false };
+    if (f.shiny) shinyN[sp.id] = (shinyN[sp.id] || 0) + 1;
+  }
+  for (const [id, n] of Object.entries(shinyN)) state.dex[id].shiny = Math.max(state.dex[id].shiny || 0, n);
+}
 
-/** あずけられるか。{ ok, reason: 'none'|'boxFull'|'tutorial' } */
-export function canToBox(state, t, uid) {
+/** へやの すいそうに あきが あるか（おみせ・つりと おなじ きまり） */
+function canHold(t, sp) {
+  if (sp.kind === 'snail') return snailCount(t) < (B.TANK.snailMax ?? 2);
+  if (spaceUsed(t) + (sp.space ?? 1) > B.TANK.capacity + 1e-9) return false;
+  if ((t.fish.length - snailCount(t)) >= (B.TANK.fishMax ?? 1e9)) return false;
+  return !(sp.needs || []).some((id) => !t.decor.includes(id));
+}
+/**
+ * 手に入れた 子を わたす：水の あう へやの すいそう（tankId を さきに・あとは わくの じゅん）→ なければ おやすみすいそう（boxAdmit）。
+ * addDex は よばない（手に入れた ときに よぶ がわが よぶ）。{ ok, where:'tank'|'box'|'shop', tank, fish, sold, events } か boxAdmit の ok:false
+ */
+export function giveCreature(state, f, { tankId = null, sellUid = null } = {}) {
+  const sp = D.fishById[f?.speciesId];
+  if (!sp) return { ok: false, reason: 'none' };
+  const events = [];
+  const order = state.tanks.filter((t) => t.water === boxWaterOf(f)).sort((a, b) => (a.id === tankId ? -1 : b.id === tankId ? 1 : a.slot - b.slot));
+  const t = isDreamF(f) ? null : order.find((x) => canHold(x, sp));
+  let r;
+  if (t) {
+    t.fish.push(f);
+    if (fixThermo(t)) events.push({ type: 'thermoReset', tankId: t.id });
+    r = { ok: true, where: 'tank', fish: f, sold: null };
+  } else {
+    r = boxAdmit(state, f, { sellUid });
+    if (!r.ok) return r;
+  }
+  checkUnlock(state, events);
+  checkMissions(state, events);
+  return { ...r, tank: t || null, events };
+}
+
+/** あずけられるか。{ ok, reason: 'none'|'boxFull'|'badSell'|'tutorial', water, count, max }。opts.sellUid：いっぱいの とき ゆずる 子 */
+export function canToBox(state, t, uid, { sellUid = null } = {}) {
   if (!state.tutorial.done) return { ok: false, reason: 'tutorial' };
-  if (!t || !t.fish.some((f) => f.uid === uid)) return { ok: false, reason: 'none' };
-  if ((state.box || []).length >= boxMax()) return { ok: false, reason: 'boxFull' };
+  const f = t && t.fish.find((x) => x.uid === uid);
+  if (!f) return { ok: false, reason: 'none' };
+  if (!boxFits(state, f)) {
+    const water = boxWaterOf(f);
+    const info = { water, count: boxCount(state, water), max: boxLimit() };
+    if (!sellUid) return { ok: false, reason: 'boxFull', ...info };
+    if (!sellOk(state, f, sellUid)) return { ok: false, reason: 'badSell', ...info };
+  }
   return { ok: true };
 }
 
-/** 水槽 → かりすいそう。{ ok, fish, events } */
-export function toBox(state, t, uid) {
-  const c = canToBox(state, t, uid);
+/** 水槽 → かりすいそう。{ ok, where:'box'|'shop', fish, sold, events }。sellUid が うつす 子なら その 子が ペットショップへ */
+export function toBox(state, t, uid, { sellUid = null } = {}) {
+  const c = canToBox(state, t, uid, { sellUid });
   if (!c.ok) return c;
-  const i = t.fish.findIndex((f) => f.uid === uid);
-  const [f] = t.fish.splice(i, 1);
-  f.boxedAt = state.clock.min;
+  const [f] = t.fish.splice(t.fish.findIndex((x) => x.uid === uid), 1);
   f.from = t.id;
-  (state.box ||= []).push(f);
-  inc(state, 'toBox');
-  return { ok: true, fish: f, events: done(state) };
+  const r = boxAdmit(state, f, { sellUid });
+  if (r.where === 'box') inc(state, 'toBox');
+  return { ...r, events: done(state) };
 }
 
 /** かりすいそう → 水槽 に もどせるか。{ ok, reason: 'none'|'water'|'full'|'snailFull'|'needs', item } */

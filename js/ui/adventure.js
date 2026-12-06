@@ -5,9 +5,10 @@
 // - 画面の 部品は ここで つくる（index.html には css の link だけ）。
 import { $, $$, el, toast, bumpCoins, stars } from './common.js';
 import * as A from '../adventure.js';
+import { playDive, subSvg } from './dive.js';   // v0.11 しんかい たんけん係：せんすいかんの アニメ
 
 let G = null;
-let view = 'menu';          // 'menu' | 'sea' | 'pond'
+let view = 'menu';          // 'menu' | 'sea' | 'pond' | 'deep'（v0.11）
 let busy = false;           // えんしゅつ中
 let timers = [];
 let lastBtnKey = '';
@@ -85,10 +86,10 @@ function renderRoomButton(force) {
   const b = $('#btn-adventure');
   if (!b) return;
   const s = G.state;
-  const open = A.isOpen(s);
+  const open = A.canEnter(s);   // v0.11：しんかい（すいそう 6つ）だけ ひらいて いても はいれる
   const p = A.progress(s);
   const badge = A.badge(s);
-  const key = [open, p.now, badge, s.tutorial.done].join('|');
+  const key = [open, A.isOpen(s), A.deepOpen(s), p.now, badge, s.tutorial.done].join('|');
   if (!force && key === lastBtnKey) return;
   lastBtnKey = key;
   b.classList.toggle('locked', !open);
@@ -98,7 +99,7 @@ function renderRoomButton(force) {
   const sub = b.querySelector('.arb-sub');
   const bar = b.querySelector('.arb-bar');
   if (open) {
-    sub.textContent = 'うみ と いけ';
+    sub.textContent = A.isOpen(s) && A.deepOpen(s) ? 'うみ・いけ・しんかい' : A.isOpen(s) ? 'うみ と いけ' : 'しんかい';
     bar.hidden = true;
   } else {
     sub.replaceChildren(el('span', { class: 'heart-ic sm', 'aria-hidden': 'true' }), `ハートを ${p.need} あつめよう`);
@@ -108,13 +109,13 @@ function renderRoomButton(force) {
   }
   const bd = b.querySelector('.arb-badge');
   bd.hidden = !badge;
-  bd.textContent = badge === 'gasa' ? 'ガサガサ できるよ' : badge === 'catch' ? 'まってるよ' : badge === 'new' ? 'あたらしい' : '';   // v0.10.3：ひらがな・カタカナ だけに
+  bd.textContent = badge === 'gasa' ? 'ガサガサ できるよ' : badge === 'catch' ? 'まってるよ' : badge === 'new' ? 'あたらしい' : badge === 'deepFree' ? 'むりょう！' : '';   // v0.10.3：ひらがな・カタカナ だけに
   b.setAttribute('aria-label', open ? 'ぼうけん' : `ぼうけん（ハート ${p.now}／${p.need}）`);
 }
 
 function onRoomButton() {
   const s = G.state;
-  if (!A.isOpen(s)) {
+  if (!A.canEnter(s)) {
     const p = A.progress(s);
     toast(`ハートが あと ${p.left}こ で ひらくよ。さかなを なでて あつめよう（つかっても へらないよ）`);
     const b = $('#btn-adventure');
@@ -203,10 +204,10 @@ function show(g, opts = {}) {
   G = g;
   $('#toasts').replaceChildren();
   A.norm(G.state);
-  if (!A.isOpen(G.state)) { view = 'menu'; }
+  if (!A.canEnter(G.state)) { view = 'menu'; }
   else {
     if (!G.state.adventure.seen) { G.state.adventure.seen = true; save(); }
-    view = opts.place === 'sea' || opts.place === 'pond' ? opts.place : 'menu';
+    view = (opts.place === 'sea' || opts.place === 'pond') && A.isOpen(G.state) ? opts.place : opts.place === 'deep' && A.deepOpen(G.state) ? 'deep' : 'menu';
     if (view === 'sea') resetBaitChoice();
   }
   busy = false;
@@ -235,7 +236,9 @@ function setBg(src, cls) {
 
 function render() {
   const main = $('#scr-adventure .adv-main');
-  if (!A.isOpen(G.state)) { setBg(null, 'menu'); main.replaceChildren(el('div', { class: 'adv-locked' }, '🔒 ', `ハートを ${A.progress(G.state).need} あつめると ひらくよ`)); return; }
+  if (!A.canEnter(G.state)) { setBg(null, 'menu'); main.replaceChildren(el('div', { class: 'adv-locked' }, '🔒 ', `ハートを ${A.progress(G.state).need} あつめると ひらくよ`)); return; }
+  if (view === 'deep' && A.deepOpen(G.state)) return renderDeep(main);
+  if (!A.isOpen(G.state)) view = 'menu';
   if (view === 'sea') return renderSea(main);
   if (view === 'pond') return renderPond(main);
   renderMenu(main);
@@ -245,21 +248,37 @@ function render() {
 function renderMenu(main) {
   setBg(null, 'menu');
   const s = G.state;
+  const p = A.progress(s), dp = deepProgress();
   const cards = A.places().map((pl) => {
+    const locked = placeLocked(pl);   // v0.11：うみ・いけ は ハート 300、しんかい は すいそう 6つ
     let chip = '';
-    if (pl.mode === 'fishing') chip = !s.inv[A.rules().fishing.rod] ? '🎁 つりざお プレゼント' : `えさ ${A.bait(s)}こ`;
+    if (locked) chip = pl.mode === 'deep' ? `🔒 すいそう ${dp.now}／${dp.need}` : `🔒 ハート ${p.now}／${p.need}`;
+    else if (pl.mode === 'fishing') chip = !s.inv[A.rules().fishing.rod] ? '🎁 つりざお プレゼント' : `えさ ${A.bait(s)}こ`;
     else if (pl.mode === 'gasagasa') chip = A.canGasa(s).ok ? 'きょう できるよ！' : A.gasaLeft(s) < 1 ? 'また あした' : '';
-    const hot = (pl.mode === 'gasagasa' && A.canGasa(s).ok) || (pl.mode === 'fishing' && !s.inv[A.rules().fishing.rod]);
-    return el('button', { class: 'adv-card' + (hot ? ' hot' : ''), 'data-place': pl.id, onclick: () => go(pl.id) },
-      el('img', { class: 'ac-bg', src: pl.bg, alt: '', draggable: 'false' }),
+    else if (pl.mode === 'deep') chip = A.deepFreeLeft(s) > 0 ? '🎁 さいしょは むりょう' : `1かい ${A.diveCost(s)}コイン`;
+    const hot = !locked && ((pl.mode === 'gasagasa' && A.canGasa(s).ok) || (pl.mode === 'fishing' && !s.inv[A.rules().fishing.rod]) || (pl.mode === 'deep' && A.deepFreeLeft(s) > 0));
+    return el('button', { class: 'adv-card' + (hot ? ' hot' : '') + (locked ? ' locked' : ''), 'data-place': pl.id, onclick: () => go(pl.id) },
+      pl.bg ? el('img', { class: 'ac-bg', src: pl.bg, alt: '', draggable: 'false' }) : el('span', { class: 'ac-bg ac-bg-css' }),
+      pl.mode === 'deep' ? el('span', { class: 'ac-deep-sub', html: subSvg() }) : null,
       el('span', { class: 'ac-label' }, el('span', { class: 'ac-name', text: pl.name }), el('span', { class: 'ac-line', text: pl.line || '' })),
       chip ? el('span', { class: 'ac-chip', text: chip }) : null);
   });
-  main.replaceChildren(el('div', { class: 'adv-menu' }, el('h2', { class: 'adv-h', text: 'どこへ いく？' }), el('div', { class: 'adv-cards' }, ...cards)));
+  main.replaceChildren(el('div', { class: 'adv-menu' }, el('h2', { class: 'adv-h', text: 'どこへ いく？' }), el('div', { class: 'adv-cards' }, ...cards),
+    !A.isOpen(s) ? el('div', { class: 'adv-locked-line', text: `うみと いけは ハートが ${p.need}に なると あそべるよ` }) : null));
 }
+
+/** v0.11：その 行き先が まだ ひらいて いないか */
+function placeLocked(pl) { return pl.mode === 'deep' ? !A.deepOpen(G.state) : !A.isOpen(G.state); }
+function deepProgress() { return G.sim.deep?.progress(G.state) || { now: 0, need: 6, left: 6 }; }
 
 function go(place) {
   if (busy) return;
+  const pl = A.places().find((x) => x.id === place);
+  if (pl && placeLocked(pl)) {
+    if (pl.mode === 'deep') toast(`すいそうが ${deepProgress().need}つに なると あそべるよ（そうこの すいそうも かぞえるよ）`);
+    else toast(`ハートが あと ${A.progress(G.state).left}こ で ひらくよ`);
+    return;
+  }
   view = place;
   if (place === 'sea') resetBaitChoice();
   render();
@@ -663,6 +682,81 @@ function splash(stage, xPct) {
   }
 }
 
+// ---------- v0.11 しんかい（せんすいかん） ----------
+function renderDeep(main) {
+  const s = G.state;
+  const pl = A.places().find((p) => p.mode === 'deep');
+  setBg(pl?.bg || null, 'deep');   // 絵が なければ css/dive.css の くらい うみ
+  const c = A.canDive(s);
+  const snow = el('div', { class: 'ds-snow' });
+  for (let i = 0; i < 18; i++) { const d = el('i'); d.style.left = ((i * 37) % 100) + '%'; d.style.top = ((i * 53) % 100) + '%'; d.style.animationDelay = ((i * 0.41) % 4) + 's'; snow.append(d); }
+  const price = A.rules().deep?.price ?? 3000;
+  main.replaceChildren(
+    el('div', { class: 'adv-top' },
+      el('div', { class: 'adv-title' }, el('span', { class: 'at-name' }, el('span', { class: 'ic-sub', html: subSvg() }), 'しんかい'), el('span', { class: 'at-sub', text: 'せんすいかんで ふかい うみへ' })),
+      A.pityNext(s, 'deep') && !s.adventure.catch ? el('div', { class: 'deep-pity', text: 'つぎは かならず ★4いじょう！' }) : null),
+    el('div', { class: 'deep-stage' }, snow, el('div', { class: 'ds-light' }), el('div', { class: 'ds-sub', html: subSvg() })),
+    // はじめての 1かいは「むりょう」を いちばん 大きく（3000 は ちいさく。Codex・agy）
+    c.free ? el('div', { class: 'deep-free-badge', text: 'はじめての 1かいは むりょう！' }) : '',
+    el('div', { class: 'adv-actions' },
+      el('button', { class: 'btn primary adv-go deep-go' + (c.free ? ' free' : '') + (c.ok ? '' : ' cant'), onclick: onDive }, c.free ? 'むりょうで もぐる' : 'もぐる',
+        c.free ? el('small', { text: `2かいめ からは ${price}コイン` }) : el('small', {}, el('span', { class: 'coin-ic sm', 'aria-hidden': 'true' }), String(c.price)))));
+}
+
+function onDive() {
+  if (busy) return;
+  const c = A.canDive(G.state);
+  if (!c.ok) {
+    if (c.reason === 'coins') askDive(c);
+    else if (c.reason === 'pending') showResult(null);
+    else toast('いまは もぐれないよ');
+    return;
+  }
+  if (c.free) { startDive(); return; }
+  askDive(c);
+}
+
+/** コインが たりない とき（やさしく）・3000コインを つかう まえの かくにん（Codex・agy とも 出す） */
+function askDive(c) {
+  const s = G.state;
+  const panel = $('#scr-adventure .adv-panel');
+  $('#toasts').replaceChildren();
+  const close = () => { panel.hidden = true; };
+  const sub = el('div', { class: 'da-sub', html: subSvg() });
+  const box = c.ok
+    ? el('div', { class: 'ap-box deep-ask' }, sub,
+      el('div', { class: 'ap-title c', text: `${c.price}コインで しんかいを たんけんする？` }),
+      el('div', { class: 'ap-confirm-left' }, 'もっている コイン ', el('b', { text: String(s.coins) }), ' → ', el('b', { text: String(s.coins - c.price) })),
+      el('div', { class: 'ap-packs' },
+        el('button', { class: 'btn soft ap-pack', text: 'やめる', onclick: close }),
+        el('button', { class: 'btn primary ap-pack da-yes', text: 'たんけんする', onclick: () => { close(); startDive(); } })))
+    : el('div', { class: 'ap-box deep-ask' }, sub,
+      el('div', { class: 'ap-title c', text: `たんけんには あと ${c.need}コイン ひつようだよ` }),
+      el('div', { class: 'ap-have', text: 'おせわや レースで すこしずつ ためられるよ' }),
+      el('div', { class: 'ap-packs' }, el('button', { class: 'btn primary ap-pack', text: 'とじる', onclick: close })));
+  panel.replaceChildren(box);
+  panel.onclick = (e) => { if (e.target === panel) close(); };
+  panel.hidden = false;
+}
+
+function startDive() {
+  if (busy) return;
+  const s = G.state;
+  const r = A.dive(s);
+  if (!r.ok) { toast(r.reason === 'coins' ? `たんけんには あと ${r.need}コイン ひつようだよ` : 'いまは もぐれないよ'); return; }
+  if (r.price) { bumpCoins(); G.refreshHud(); }
+  save();
+  G.handleEvents(r.events);
+  closePanels();
+  busy = true;
+  document.body.classList.add('adv-busy');
+  playDive({ rare: r.rarity >= 4, shiny: !!r.fish?.shiny, first: !!r.free, timing: A.rules().diveAnim, onDone: () => {
+    busy = false;
+    document.body.classList.remove('adv-busy');
+    if (G.screen === 'adventure') { render(); showResult(r); }
+  } });
+}
+
 // ---------- つかまえた！ ----------
 function finishCatch(r) {
   busy = false;
@@ -693,13 +787,13 @@ function showResult(r) {
   const targets = A.catchTargets(s);
   const ok = targets.filter((x) => x.ok);
   const waterName = G.sim.waterName ? G.sim.waterName(sp.water) : '';
-  const verb = c.mode === 'gasagasa' ? 'つかまえた！' : 'つれた！';
+  const verb = c.mode === 'gasagasa' ? 'つかまえた！' : c.mode === 'deep' ? 'みつけた！' : 'つれた！';
   const btns = el('div', { class: 'ar-btns' });
   for (const x of ok) btns.append(el('button', { class: 'btn primary ar-tank', onclick: () => place(x.tank.id) }, `${G.sim.tankName(s, x.tank)}へ`));
   btns.append(el('button', { class: 'btn ' + (ok.length ? 'soft' : 'primary') + ' ar-box', onclick: () => place('box') }, '💤 おやすみすいそうへ'));
   let why = '';
   let whySub = '';
-  if (!targets.length) { why = 'いまは おやすみすいそうで まっていてね'; whySub = `${waterName}の すいそうは おみせで かえるよ`; }
+  if (!targets.length) { why = 'いまは おやすみすいそうで まっていてね'; whySub = (s.storage || []).some((t) => t.water === sp.water) ? `そうこの ${waterName}の すいそうを へやに だすと いれられるよ` : `${waterName}の すいそうは おみせで かえるよ`; }   // v0.11：しんかいの すいそうは そうこに ある ことが おおい
   else if (!ok.length) { why = 'いまは おやすみすいそうで まっていてね'; whySub = `${waterName}の すいそうが いっぱい だよ`; }
   const shiny = !!f.shiny;
   const box = el('div', { class: 'ap-box ar-box-wrap r' + rar + (shiny ? ' shiny' : '') },
@@ -719,22 +813,29 @@ function showResult(r) {
   if (rar >= 4 || shiny) sparkle(box);
 }
 
-function place(to) {
+async function place(to) {
   const s = G.state;
   const c = s.adventure.catch;
   if (!c) return;
   const sp = spOf(c.fish.speciesId);
-  const r = A.placeCatch(s, to);
+  let r = A.placeCatch(s, to);
+  // v0.11 おやすみ係：おやすみが いっぱい → 21ぴきから 1ぴき おみせやさんへ（やめたら 子は まっている まま）
+  if (!r.ok && r.reason === 'boxFull' && G.boxSellAsk) {
+    const sellUid = await G.boxSellAsk(c.fish, { from: c.mode });
+    if (!sellUid || s.adventure.catch !== c) return;
+    r = A.placeCatch(s, to, { sellUid });
+  }
   if (!r.ok) return;
   save();
   G.handleEvents(r.events);
   G.emit('changed');
   $('#scr-adventure .adv-panel').hidden = true;
+  if (r.sold) { G.boxSoldToast?.(r.sold); if (r.sold.coins) G.fly?.('coin', r.sold.coins, null); }
   if (r.where === 'tank') {
     toast(`${sp.name}が ${G.sim.tankName(s, r.tank)}に きたよ！`, 'gold');
     G.queueReact?.(r.fish.uid, 'happy', 400);
-  } else toast(`${sp.name}は おやすみすいそうで まっているよ`, 'gold');
-  G.emit('action', { type: c.mode === 'gasagasa' ? 'gasagasa' : 'fishing', id: c.fish.speciesId, where: r.where });
+  } else if (r.where === 'box') toast(`${sp.name}は おやすみすいそうで まっているよ`, 'gold');
+  G.emit('action', { type: c.mode === 'gasagasa' ? 'gasagasa' : c.mode === 'deep' ? 'deep' : 'fishing', id: c.fish.speciesId, where: r.where });
   updateFishButton();
   renderPondState();
 }

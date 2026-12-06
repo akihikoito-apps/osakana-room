@@ -263,3 +263,67 @@ body.on-sheet:has(#scr-box:not([hidden]), #scr-minigame:not([hidden]), #scr-play
   #room-nav .nav-btn[data-go="box"] .nav-ic { font-size: 22px; }
   #room-nav .nav-btn[data-go="box"] .lb { font-size: 12px; }
 }
+
+/* ---------- v0.11 おやすみ・ずかん係：おやすみの 上限（エリアごと 20）・おみせやさんに おねがい・ずかんの エリア ---------- */
+#box-count .bx-rule { font-size: 12px; opacity: 0.75; margin-left: 4px; }
+#box-count.bx-full { background: #ffd9a8; }
+#box-count.bx-over { background: #ffc4c4; }
+.bx-over-note { grid-column: 1 / -1; padding: 6px 12px; border-radius: 14px; background: #fff2d6; font-size: var(--fs-s); line-height: 1.4; }
+.box-item, .bx-sell-item { position: relative; }
+.box-item .pic, .bx-sell-item .pic { position: relative; }
+.bx-mk { position: absolute; top: 0; font-size: 16px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
+.bx-mk.shiny { right: 2px; }
+.bx-mk.crown { left: 2px; }
+.bx-special { display: inline-block; font-size: 12px; line-height: 1.6; padding: 0 8px; border-radius: 999px; background: #ffe27a; color: #6b4a00; white-space: nowrap; }
+/* いっぱいの おしらせ */
+.bx-full-ic { font-size: 44px; line-height: 1.1; }
+.modal-body .bx-full-t { font-weight: 800; }
+/* 21ぴきから えらぶ：ダイアログを ひろげる */
+body.bx-dlg #dialog .modal-box { width: min(760px, 96%); max-height: 96%; display: flex; flex-direction: column; padding: 10px 12px; }
+body.bx-dlg #dialog .modal-body { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+#dialog .btn.bx-hidden { display: none; }
+.bx-sell-head { font-weight: 800; font-size: var(--fs); }
+.bx-sell-grid { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding: 6px 2px; align-content: start; }
+.bx-sell-item { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; border-radius: 16px; background: #fff; box-shadow: var(--shadow); border: 3px solid transparent; color: var(--ink); }
+.bx-sell-item:active { transform: translateY(2px); }
+.bx-sell-item.new { border-color: #ffb84d; background: #fff8e6; }
+.bx-sell-item.precious { background: linear-gradient(#fffdf0, #fff4c4); }
+.bx-sell-item .pic { width: 100%; height: 54px; display: flex; align-items: center; justify-content: center; }
+.bx-sell-item .pic img { width: 100%; height: 100%; object-fit: contain; }
+.bx-sell-item .pic-alt { font-size: 30px; }
+.bx-sell-item .nm { font-size: 13px; line-height: 1.15; }
+.bx-sell-item .bx-coin { font-size: 12px; font-weight: 700; color: #7a5600; }
+.bx-new { position: absolute; z-index: 1; top: -8px; left: 50%; transform: translateX(-50%); padding: 0 8px; border-radius: 999px; background: #ff8a3d; color: #fff; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.modal-body .bx-wait { color: #e07a1f; font-weight: 900; }
+.bx-why { font-weight: 700; font-size: var(--fs-s); }
+#dialog .btn:disabled { opacity: 0.45; }
+@media (max-height: 420px) {
+  .bx-full-ic { font-size: 30px; }
+  .bx-sell-grid { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; padding: 8px 2px 4px; }
+  .bx-sell-item { padding: 4px 3px; }
+  .bx-sell-item .pic { height: 38px; }
+}
+/* ずかんの エリア タブ */
+#scr-dex .sheet-head .tabs { margin-left: auto; flex-wrap: wrap; }
+#dex-tabs .tab { min-width: 72px; display: inline-flex; align-items: center; gap: 4px; }
+#dex-tabs .dex-tab-n { font-size: 11px; opacity: 0.75; }
+#dex-tabs .tab.done .dex-tab-n { color: #b07800; opacity: 1; font-weight: 800; }
+.dex-item .pic-alt { font-size: 34px; height: 100%; display: flex; align-items: center; justify-content: center; }
+.dex-item.unknown .pic-alt { opacity: 0.25; filter: grayscale(1); }
+.modal-body .dex-pic { position: relative; display: inline-block; max-width: 70%; }
+.modal-body .dex-pic img { max-width: 100%; }
+.modal-body .dex-pic .dex-crown { position: absolute; left: -6px; top: -4px; font-size: 24px; }
+.modal-body .dex-pic .dex-shiny { position: absolute; right: -10px; top: -4px; font-size: 15px; padding: 2px 8px; border-radius: 999px; background: #ffe27a; color: #8a4b00; font-weight: 900; box-shadow: 0 0 0 1px #e0a800; }
+.dex-rec-shiny { font-weight: 700; }
+@media (max-height: 420px) { #dex-tabs .tab { min-height: 40px; min-width: 60px; padding: 0 8px; } }
+.bx-prec { display: inline-block; font-size: 11px; line-height: 1.6; padding: 0 6px; border-radius: 999px; background: #ffe7a0; color: #7a4a00; font-weight: 800; white-space: nowrap; }
+.bx-sell-item.new { border-color: #7cc4f0; background: #eef8ff; }
+.bx-new { background: #3d9be0; }
+.dex-item .dex-special { position: absolute; top: 6px; left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: #ffe27a; color: #6b4a00; }
+.dex-item { position: relative; }
+.dex-item.unknown .pic-alt { opacity: 0.4; }
+.bx-sell-grid { padding-bottom: 18px; -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
+@media (max-height: 420px) { .bx-sell-item .pic { height: 32px; } .bx-sell-item { gap: 1px; } }
+body.dex-dlg #dialog .modal-box { display: flex; flex-direction: column; }
+body.dex-dlg #dialog .modal-body { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+body.dex-dlg #dialog .modal-btns { flex: none; }

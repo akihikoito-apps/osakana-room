@@ -192,7 +192,7 @@ test('キラキラ えさ：てんじょうは ふつうと おなじ カウン�
     const r = A.fish(st, seeded(300 + i), 'premium');
     if (r.rarity >= 4) { assert.equal(st.adventure.pity.fishing, 0); seen4 = true; }
     else { assert.equal(st.adventure.pity.fishing, before + PR.pityStep); seen3 = true; }
-    A.placeCatch(st, 'box');
+    st.box = []; A.placeCatch(st, 'box');   // v0.11：おやすみは エリアごと 20ぴき なので まいかい からに
   }
   assert.ok(seen3 && seen4);
   // ふつうで 9かい ★4いじょうが なかった あと：キラキラでも ふつうでも 10かいめは ★4いじょう
@@ -204,7 +204,7 @@ test('キラキラ えさ：てんじょうは ふつうと おなじ カウン�
       const r = A.fish(st, seeded(500 + i), kind);
       assert.ok(r.rarity >= 4, `${kind} ${r.rarity}`);
       assert.equal(r.pity, true);
-      A.placeCatch(st, 'box');
+      st.box = []; A.placeCatch(st, 'box');
     }
   }
   assert.equal(A.pityNext(st), false);

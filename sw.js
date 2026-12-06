@@ -1,6 +1,6 @@
 // オフラインで動くようにする サービスワーカー（部屋・ゲーム係）。
 // VERSION は js/version.js と かならず そろえる（ここが かわると 新しい版として 入れなおす）。
-const VERSION = '0.10.3';
+const VERSION = '0.11.0';
 const CACHE = 'osakana-room-' + VERSION;
 
 const FILES = [
@@ -19,6 +19,8 @@ const FILES = [
   'js/race/course.js', 'js/race/physics.js', 'js/race/ai.js', 'js/race/race.js', 'js/race/reward.js', 'js/race/scene.js', 'js/ui/race.js', 'css/race.css',   // v0.10 レース係
   'js/ui/flyfx.js', 'css/flyfx.css',   // v0.10.2 とぶコイン係：もらった コイン・ハートが 上へ とぶ
   'js/ui/roommenu.js', 'css/roommenu.css',   // v0.10.3 メニュー係：へやの「メニュー」
+  'js/deep.js', 'js/ui/dive.js', 'css/dive.css',   // v0.11 しんかい たんけん係：しんかい・レースの ひらき方・せんすいかんの アニメ
+  'css/deep.css', 'js/aquarium/deepGlow.js', 'assets/items/tank_deep.png', 'assets/fish/hourai_eso.png', 'assets/fish/daiou_gusokumushi.png', 'assets/fish/sakebikunin.png', 'assets/fish/daiou_ika.png', 'assets/fish/mendako.png', 'assets/fish/demenigisu.png', 'assets/fish/ryuuguu_no_tsukai.png', 'assets/fish/takaashigani.png', 'assets/fish/chouchin_ankou.png', 'assets/fish/mitsukurizame.png', 'assets/fish/senju_namako.png', 'assets/fish/rabuka.png', 'assets/fish/fukurou_nagi.png', 'assets/fish/ginzame.png', 'assets/fish/shiirakansu.png',   // v0.11 しんかい いきもの係：くらい わく・ひかる いきもの・しんかいの 15しゅ
   'js/race/backdrop.js', 'assets/race/far_reef.png', 'assets/race/far_kelp.png', 'assets/race/far_cave.png',   // v0.10.1 レース景色係：海の 中の 景色
   'assets/race/props_reef.png', 'assets/race/props_kelp.png', 'assets/race/props_cave.png',
   'assets/race/school.png', 'assets/race/manta.png', 'assets/race/turtle.png', 'assets/race/whale.png',

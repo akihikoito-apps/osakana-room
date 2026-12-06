@@ -102,7 +102,7 @@ test('おやすみすいそう：上限・チュートリアル中は あずけ�
   const f = addFish(st, 'medaka', st.tanks[0]);
   assert.equal(sim.canToBox(st, st.tanks[0], f.uid).reason, 'tutorial');
   st.tutorial.done = true;
-  assert.ok(sim.boxMax() >= 60, '大きめ');
+  assert.equal(sim.boxMax(), 20, 'v0.11：エリア（水の しゅるい）ごとに 20ぴき（くわしくは tests/v011_box.test.js）');
   st.box = Array.from({ length: sim.boxMax() }, (_, i) => ({ ...f, uid: 'b' + i }));
   assert.equal(sim.canToBox(st, st.tanks[0], f.uid).reason, 'boxFull');
 });

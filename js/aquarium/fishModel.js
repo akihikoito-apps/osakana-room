@@ -463,6 +463,18 @@ export function makeFishMaterial(texture, o = {}) {
     uTime: { value: 0 },
   };
   if (two) { u.uMapB = { value: texture }; u.uFlipX = { value: 0 }; }
+  // v0.11 しんかい（いきもの係）：uSelf＝くらい すいそうでも 絵の 色が 見える よう すこし 自分で 光る。
+  // o.glow（fish.js の glow）：絵の 上の 点（u, v, r）を ひかりの いろで 光らせる（UV で きめるので マスクの 絵は いらない・かるい）
+  //   絵の あかるい ところ（発光器の 点・ちょうちん・め）ほど つよく、くらい からだは うっすら（点の もようが そのまま 光る）
+  u.uSelf = { value: 0 };
+  const glow = o.glow && Array.isArray(o.glow.spots) && o.glow.spots.length ? o.glow : null;
+  const GN = glow ? Math.min(GLOW_MAX, glow.spots.length) : 0;
+  if (glow) {
+    u.uGlowCol = { value: new THREE.Color(glow.color || '#8fe9ff') };
+    u.uGlowAmt = { value: Number.isFinite(glow.power) ? glow.power : 1 };
+    u.uGlowSpots = { value: glow.spots.slice(0, GN).map(([x, y, r]) => new THREE.Vector3(+x || 0, 1 - (+y || 0), Math.max(0.004, +r || 0.02))) };
+    u.uGlowAsp = { value: 0.5 };   // 絵の 高さ÷はば（index.js が 絵が とどいたら いれる）
+  }
   // v0.10 カエル・カメ（o.limb）：足を うごかす。uLimb＝（カエル：足の のび・0／カメ：前あしの cos・sin）×つよさ、uHalf＝体の 半分の 長さ・高さ
   const limb = o.limb === 'frog' || o.limb === 'turtle' ? o.limb : null;
   if (limb) {
@@ -491,7 +503,7 @@ export function makeFishMaterial(texture, o = {}) {
         float flatTl = clamp((0.25 - position.x) / 0.75, 0.0, 1.0);
         transformed.y += sin(position.x * uK * 0.8 + uWave + 0.8) * uAmp * (0.15 + flatTl * flatTl) * ${FLAT_WOBBLE.toFixed(2)};` : ''}`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uDull;\nuniform float uFlash;\nuniform float uRim;\nuniform float uShiny;\nuniform float uTime;' + (two ? '\nuniform sampler2D uMapB;\nuniform float uFlipX;\nvarying float vFishSide;' : ''))
+      .replace('#include <common>', '#include <common>\nuniform float uDull;\nuniform float uFlash;\nuniform float uRim;\nuniform float uShiny;\nuniform float uTime;\nuniform float uSelf;' + (two ? '\nuniform sampler2D uMapB;\nuniform float uFlipX;\nvarying float vFishSide;' : '') + (glow ? `\nuniform vec3 uGlowCol;\nuniform float uGlowAmt;\nuniform float uGlowAsp;\nuniform vec3 uGlowSpots[${GN}];` : ''))
       .replace('#include <map_fragment>', `${two ? `#ifdef USE_MAP
         bool fishBack = ${flat ? '(uFlipX > 0.5) != !gl_FrontFacing' : 'vFishSide < 0.0'};
         vec4 sampledDiffuseColor = fishBack ? texture2D( uMapB, vMapUv ) : texture2D( map, vMapUv );
@@ -500,7 +512,19 @@ export function makeFishMaterial(texture, o = {}) {
         float fishLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(fishLum) * vec3(0.78, 0.84, 0.92) * 0.9, uDull);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * (uFlash${flat ? ` + ${FLAT_SELF_LIGHT.toFixed(2)}` : ''});`)
+        totalEmissiveRadiance += diffuseColor.rgb * (uFlash + uSelf${flat ? ` + ${FLAT_SELF_LIGHT.toFixed(2)}` : ''});${glow ? `
+        #ifdef USE_MAP
+        float fishGlow = 0.0;
+        for (int i = 0; i < ${GN}; i++) {
+          vec2 gd = (vMapUv - uGlowSpots[i].xy) * vec2(1.0, uGlowAsp);
+          float gr = uGlowSpots[i].z;
+          fishGlow += exp(-dot(gd, gd) / (gr * gr));
+        }
+        float glowLum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+        fishGlow = min(1.6, fishGlow) * uGlowAmt * mix(0.35, 1.6, smoothstep(0.22, 0.6, glowLum));
+        totalEmissiveRadiance += uGlowCol * fishGlow * 1.4;
+        diffuseColor.rgb = mix(diffuseColor.rgb, uGlowCol, clamp(fishGlow, 0.0, 1.0) * 0.5);
+        #endif` : ''}`)
       .replace('#include <opaque_fragment>', `
         float fishRim = 1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0);
         outgoingLight += vec3(0.75, 0.95, 1.0) * pow(fishRim, 3.0) * uRim * (1.0 - uDull * 0.6);
@@ -513,9 +537,11 @@ export function makeFishMaterial(texture, o = {}) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => (flat ? 'osakana-fish-flat-v1' : 'osakana-fish-v2') + (two ? '-2side' : '') + (limb ? '-limb-' + limb : '');
+  mat.customProgramCacheKey = () => (flat ? 'osakana-fish-flat-v1' : 'osakana-fish-v2') + (two ? '-2side' : '') + (limb ? '-limb-' + limb : '') + (glow ? '-glow' + GN : '') + '-s';
   return mat;
 }
+// v0.11 ひかる 点の 数の 上限（シェーダーの ループ）
+export const GLOW_MAX = 8;
 // v0.8 ひらたい いたの くねり（uAmp に かける。尾の はしで 体長の やく 3〜5%）と 自分で 光る 量（絵の 色を くすませない）
 const FLAT_WOBBLE = 0.9;
 const FLAT_SELF_LIGHT = 0.22;

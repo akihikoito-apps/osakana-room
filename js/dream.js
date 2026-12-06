@@ -6,7 +6,7 @@
 //   おおきさは えらんだ まま そだたない（stage は おとな＝1 で とめる）。
 // - ずかん・ミッション・クイズ・あいしょう から はずす（sim.js 側で isDream を 見る）。
 // sim.js が `export * as dream from './dream.js'` で 再輸出する（sim.dream.addCreature …）。
-import { balance, data, createFish, gameDay, addTank, checkMissions } from './sim.js';
+import { balance, data, createFish, gameDay, addTank, checkMissions, boxAdmit } from './sim.js';
 
 export const KINDS = ['fish', 'crab', 'frog', 'reptile'];
 export const SPEEDS = ['slow', 'normal', 'fast'];
@@ -204,7 +204,8 @@ export function normalizeState(state) {
       calm(t);
     }
     const wrong = t.fish.filter((f) => isDream(f) !== isDreamTank(t));
-    if (wrong.length) { t.fish = t.fish.filter((f) => !wrong.includes(f)); state.box.push(...wrong); }
+    // v0.11：おやすみの 入り口は boxAdmit。こわれた セーブの なおし なので 上限は 見ない（けさない）
+    if (wrong.length) { t.fish = t.fish.filter((f) => !wrong.includes(f)); for (const f of wrong) boxAdmit(state, f, { force: true }); }
   }
   const day = gameDay(state.clock.min);
   for (const f of state.tanks.concat(state.storage || []).flatMap((t) => t.fish).concat(state.box)) {
